@@ -2,7 +2,7 @@
 
 import React, { useState } from "react";
 import { formatCurrency } from "@/lib/utils";
-import { Printer, Download, X, Mail, Loader2 } from "lucide-react";
+import { Download, X, Mail, Loader2, Eye, MessageCircle } from "lucide-react";
 import Barcode from "react-barcode";
 import { QRCodeCanvas } from "qrcode.react";
 import { jsPDF } from "jspdf";
@@ -75,53 +75,69 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
         }
     };
 
-    const handleDownloadPDF = () => {
+    const buildPDFDoc = (targetHeight?: number): { doc: jsPDF; finalY: number } => {
+        const pageWidth = 80;
+        const pageHeight = targetHeight || 1000;
         const doc = new jsPDF({
             orientation: "portrait",
             unit: "mm",
-            format: [80, 250] // Ancho 80mm, Alto variable estimado
+            format: [pageWidth, pageHeight]
         });
 
-        const pageWidth = 80;
         let y = 8; // Margen superior inicial
 
         // --- Helpers ---
-        // Centrar texto calculando ancho
-        const centerText = (text: string, yPos: number, size = 10, bold = false) => {
+        const MARGIN = 4;         // margen izq/der en mm
+        const USABLE_W = pageWidth - MARGIN * 2; // 72mm usable
+
+        // Centrar texto con wrap automático
+        const centerText = (text: string, yPos: number, size = 10, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            const textWidth = doc.getStringUnitWidth(text) * size / doc.internal.scaleFactor;
-            // Cálculo preciso del centro: (AnchoPagina - AnchoTexto) / 2
-            const x = (pageWidth - textWidth) / 2;
-            doc.text(text, x, yPos);
+            const lines: string[] = doc.splitTextToSize(text, USABLE_W);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                const lw = doc.getStringUnitWidth(line) * size / doc.internal.scaleFactor;
+                const x = (pageWidth - lw) / 2;
+                doc.text(line, x, yPos + i * lineH);
+            });
+            return lines.length * lineH;
         };
 
-        // Texto izquierdo con margen de 4mm
-        const leftText = (text: string, yPos: number, size = 9, bold = false) => {
+        // Texto izquierdo con wrap
+        const leftText = (text: string, yPos: number, size = 9, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            doc.text(text, 4, yPos);
+            const lines: string[] = doc.splitTextToSize(text, USABLE_W);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                doc.text(line, MARGIN, yPos + i * lineH);
+            });
+            return lines.length * lineH;
         };
 
-        // Texto derecho con margen de 4mm
+        // Texto derecho alineado
         const rightText = (text: string, yPos: number, size = 9, bold = false) => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
             const textWidth = doc.getStringUnitWidth(text) * size / doc.internal.scaleFactor;
-            doc.text(text, 76 - textWidth, yPos); // 80 - 4 = 76
+            doc.text(text, pageWidth - MARGIN - textWidth, yPos);
         };
 
-        // Fila justificada (Izq ... Der)
-        const rowText = (left: string, right: string, yPos: number, size = 9, bold = false) => {
+        // Fila justificada izq-der con wrap en columna izquierda
+        const rowText = (left: string, right: string, yPos: number, size = 9, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-
-            // Izquierda
-            doc.text(left, 4, yPos);
-
-            // Derecha
-            const textWidth = doc.getStringUnitWidth(right) * size / doc.internal.scaleFactor;
-            doc.text(right, 76 - textWidth, yPos);
+            const rightWidth = doc.getStringUnitWidth(right) * size / doc.internal.scaleFactor;
+            const rightX = pageWidth - MARGIN - rightWidth;
+            const leftMaxW = rightX - MARGIN - 2;
+            const lines: string[] = doc.splitTextToSize(left, leftMaxW);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                doc.text(line, MARGIN, yPos + i * lineH);
+            });
+            doc.text(right, rightX, yPos);
+            return lines.length * lineH;
         };
 
         // Centrar imagen (QR/Barcode)
@@ -138,7 +154,7 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
         centerText(process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\"", y, 8); y += 5;
 
         (doc as any).setLineDash([1, 1], 0);
-        doc.line(4, y, 76, y); y += 4; // Separador
+        doc.line(4, y, 76, y); y += 4;
 
         centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, 9, true); y += 4;
         centerText(`REF: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, 9, true); y += 5;
@@ -160,7 +176,7 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
         doc.setFont("courier", "bold");
         doc.setFontSize(8);
         doc.text("DESCRIPCION", 4, y);
-        doc.text("CNT", 46, y); // Ajustado para mejor distribución
+        doc.text("CNT", 46, y);
         doc.text("TOTAL", 64, y);
         y += 2;
         doc.line(4, y, 76, y); y += 4;
@@ -172,23 +188,17 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
             doc.setFont("courier", "normal");
             doc.setFontSize(9);
 
-            // Nombre producto (wrap a 38 caracteres para evitar desbordes)
             const splitName = doc.splitTextToSize(item.name || `Item #${item.product_id}`, 38);
             doc.text(splitName, 4, y);
-
-            // Cantidad
             doc.text(item.quantity.toString(), 48, y);
 
-            // Precio Total USD
             const priceStr = `$${itemTotal.toFixed(2)}`;
             const priceWidth = doc.getStringUnitWidth(priceStr) * 9 / doc.internal.scaleFactor;
             doc.text(priceStr, 76 - priceWidth, y);
 
-            // Calcular altura para la siguiente línea
             let lineHeight = splitName.length * 3.5;
             if (lineHeight < 4) lineHeight = 4;
 
-            // Código del producto (debajo del nombre)
             const productCode = item.code || item.barcode;
             if (productCode) {
                 doc.setFontSize(7);
@@ -198,7 +208,6 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                 lineHeight += 3;
             }
 
-            // Precio en Bs (debajo del precio USD)
             doc.setFontSize(7);
             const bsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(itemTotalBs)}`;
             const bsWidth = doc.getStringUnitWidth(bsStr) * 7 / doc.internal.scaleFactor;
@@ -249,9 +258,8 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
 
         y += 2;
 
-        // 7. Códigos (Captura robusta)
+        // 6. Códigos
         try {
-            // Barcode
             const barcodeCanvas = document.querySelector('#ticket-barcode canvas') as HTMLCanvasElement;
             if (barcodeCanvas) {
                 const barcodeImg = barcodeCanvas.toDataURL('image/png');
@@ -260,62 +268,132 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                 y += 18;
             }
 
-            // QR
             const qrCanvas = document.querySelector('#ticket-qr canvas') as HTMLCanvasElement;
             if (qrCanvas) {
                 const qrImg = qrCanvas.toDataURL('image/png');
                 y += 2;
-                centerImage(qrImg, y, 30, 30);
-                y += 32;
+                centerImage(qrImg, y, 40, 40);
+                y += 42;
                 centerText("Escanea para verificar", y, 7); y += 5;
             }
         } catch (e) {
             console.error("Error capturing canvas for PDF:", e);
         }
 
-        // 8. Footer final
+        // 7. Footer final
         y += 2;
         centerText("¡GRACIAS POR SU COMPRA!", y, 9, true); y += 5;
         centerText("No se aceptan devoluciones despues de 24h", y, 7); y += 5;
         doc.setFont("courier", "italic");
-        centerText("Powered by ViveresApp", y, 6);
+        centerText("Powered by ViveresApp", y, 6); y += 4;
 
-        // Guardar
-        doc.save(`Ticket_Venta_${sale.id}.pdf`);
+        return { doc, finalY: y };
+    };
+
+    const getExactPDFDoc = (): jsPDF => {
+        const { finalY } = buildPDFDoc(1000);
+        const exactHeight = Math.ceil(finalY + 12);
+        const { doc } = buildPDFDoc(exactHeight);
+        return doc;
+    };
+
+    const handleDownloadPDF = () => {
+        const doc = getExactPDFDoc();
+        const pdfBlob = doc.output("blob");
+        const url = URL.createObjectURL(pdfBlob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `Ticket_Venta_${sale.id}.pdf`;
+        a.click();
+        setTimeout(() => URL.revokeObjectURL(url), 5000);
+    };
+
+    const handlePreviewPDF = () => {
+        const doc = getExactPDFDoc();
+        const blob = doc.output("blob");
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    };
+
+    const handleSendWhatsApp = () => {
+        const phone = sale.customer_phone?.replace(/\D/g, "");
+        const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp";
+        const date = new Date(sale.created_at).toLocaleDateString("es-VE");
+        const itemsList = sale.items
+            .map((item) => `• ${item.name} x${item.quantity}: $${(item.quantity * item.unit_price_usd).toFixed(2)}`)
+            .join("\n");
+        const message = [
+            `🧾 *Recibo de Venta - ${businessName}*`,
+            `Factura: #${sale.id.toString().padStart(6, "0")}`,
+            `Fecha: ${date}`,
+            ``,
+            `*Productos:*`,
+            itemsList,
+            ``,
+            `*TOTAL: $${sale.total_amount_usd.toFixed(2)}*`,
+            ``,
+            `¡Gracias por su compra!`,
+        ].join("\n");
+        const encoded = encodeURIComponent(message);
+        const waUrl = phone
+            ? `https://wa.me/58${phone.replace(/^0/, "")}?text=${encoded}`
+            : `https://wa.me/?text=${encoded}`;
+        window.open(waUrl, "_blank");
     };
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-            <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl max-h-[90vh] flex flex-col">
+            <div className="relative w-full max-w-sm rounded-2xl bg-white shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
 
-                <div className="absolute -top-12 right-0 flex gap-2">
-                    <button
-                        onClick={handleSendEmailClick}
-                        disabled={isSendingEmail}
-                        className="flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 shadow-lg transition-colors disabled:opacity-50"
-                        title="Enviar recibo por correo electrónico"
-                    >
-                        <Mail className="h-4 w-4" />
-                        Enviar Correo
-                    </button>
-                    <button
-                        onClick={handleDownloadPDF}
-                        className="flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 shadow-lg transition-colors"
-                    >
-                        <Download className="h-4 w-4" />
-                        Descargar PDF
-                    </button>
+                {/* Barra de acciones superior */}
+                <div className="flex flex-wrap items-center justify-between gap-2 bg-gray-50 border-b border-gray-100 px-3 py-2.5">
+                    <div className="flex flex-wrap items-center gap-2">
+                        <button
+                            onClick={handleSendEmailClick}
+                            disabled={isSendingEmail}
+                            className="flex items-center gap-1.5 rounded-full bg-emerald-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-emerald-700 shadow transition-colors disabled:opacity-50"
+                            title="Enviar recibo por correo electrónico"
+                        >
+                            <Mail className="h-3.5 w-3.5" />
+                            Correo
+                        </button>
+                        <button
+                            onClick={handleSendWhatsApp}
+                            className="flex items-center gap-1.5 rounded-full bg-green-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-green-600 shadow transition-colors"
+                            title="Enviar por WhatsApp al cliente"
+                        >
+                            <MessageCircle className="h-3.5 w-3.5" />
+                            WhatsApp
+                        </button>
+                        <button
+                            onClick={handlePreviewPDF}
+                            className="flex items-center gap-1.5 rounded-full bg-violet-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-violet-700 shadow transition-colors"
+                            title="Previsualizar PDF en nueva pestaña"
+                        >
+                            <Eye className="h-3.5 w-3.5" />
+                            Vista Previa
+                        </button>
+                        <button
+                            onClick={handleDownloadPDF}
+                            className="flex items-center gap-1.5 rounded-full bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 shadow transition-colors"
+                            title="Descargar PDF"
+                        >
+                            <Download className="h-3.5 w-3.5" />
+                            Descargar
+                        </button>
+                    </div>
                     <button
                         onClick={onClose}
-                        className="rounded-full bg-gray-800 p-2 text-white hover:bg-gray-700 shadow-lg transition-colors"
+                        className="ml-auto rounded-full bg-gray-200 p-1.5 text-gray-700 hover:bg-gray-300 transition-colors"
+                        title="Cerrar"
                     >
-                        <X className="h-5 w-5" />
+                        <X className="h-4 w-4" />
                     </button>
                 </div>
 
-
                 {/* VISTA PREVIA EN PANTALLA (HTML) */}
-                <div className="overflow-y-auto pr-1 flex-1 min-h-0 custom-scrollbar">
+                <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar px-6 py-4">
                     <div className="ticket-body flex flex-col items-center text-center font-mono text-[11px] text-black leading-tight">
                         <div className="mb-2 w-full">
                             <h2 className="text-xl font-bold uppercase tracking-widest mb-1">{process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
@@ -439,16 +517,26 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                                 />
                             </div>
 
-                            {/* QR Canvas - QRCodeCanvas IMPORTANTE para exportar */}
-                            <div id="ticket-qr" className="mt-1 flex flex-col items-center">
+                            <div id="ticket-qr" className="mt-2 flex flex-col items-center">
                                 <QRCodeCanvas
                                     value={JSON.stringify({
-                                        id: sale.id,
-                                        total: sale.total_amount_usd,
-                                        date: sale.created_at
+                                        empresa: process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp",
+                                        rif: process.env.NEXT_PUBLIC_BUSINESS_RIF || "",
+                                        factura: `#${sale.id.toString().padStart(6, "0")}`,
+                                        fecha: new Date(sale.created_at).toLocaleDateString("es-VE"),
+                                        hora: new Date(sale.created_at).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }),
+                                        ...(sale.customer_name ? { cliente: sale.customer_name } : {}),
+                                        ...(sale.customer_cedula ? { ci: sale.customer_cedula } : {}),
+                                        ...(sale.customer_phone ? { tel: sale.customer_phone } : {}),
+                                        articulos: sale.items.length,
+                                        subtotal: `$${(sale.total_amount_usd - (sale.total_tax_usd || 0) - (sale.delivery_amount_usd || 0)).toFixed(2)}`,
+                                        ...(sale.total_tax_usd && sale.total_tax_usd > 0 ? { iva: `$${sale.total_tax_usd.toFixed(2)}` } : {}),
+                                        ...(sale.delivery_amount_usd && sale.delivery_amount_usd > 0 ? { delivery: `$${sale.delivery_amount_usd.toFixed(2)}` } : {}),
+                                        total: `$${sale.total_amount_usd.toFixed(2)}`,
+                                        pago: sale.payments?.map((p: any) => p.method.replace("_", " ")).join(", ") || "",
                                     })}
-                                    size={60}
-                                    level="M"
+                                    size={100}
+                                    level="H"
                                     />
                                 <p className="text-[8px] text-gray-400 mt-1">Escanea para verificar</p>
                                 <p className="text-[7px] text-gray-300 mt-2 font-bold uppercase tracking-widest">Powered by ViveresApp</p>

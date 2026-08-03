@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, X, Mail } from "lucide-react";
+import { Download, X, Mail, Eye } from "lucide-react";
 import Barcode from "react-barcode";
 import { QRCodeCanvas } from "qrcode.react";
 import { jsPDF } from "jspdf";
@@ -58,43 +58,63 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
         }
     };
 
-    const handleDownloadPDF = () => {
+    const buildPDFDoc = (targetHeight?: number): { doc: jsPDF; finalY: number } => {
+        const pageWidth = 80;
+        const pageHeight = targetHeight || 1000;
         const doc = new jsPDF({
             orientation: "portrait",
             unit: "mm",
-            format: [80, 250]
+            format: [pageWidth, pageHeight]
         });
 
-        const pageWidth = 80;
         let y = 8;
+        const MARGIN = 4;
+        const USABLE_W = pageWidth - MARGIN * 2;
 
-        const centerText = (text: string, yPos: number, size = 10, bold = false) => {
+        const centerText = (text: string, yPos: number, size = 10, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            const textWidth = doc.getStringUnitWidth(text) * size / doc.internal.scaleFactor;
-            const x = (pageWidth - textWidth) / 2;
-            doc.text(text, x, yPos);
+            const lines: string[] = doc.splitTextToSize(text, USABLE_W);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                const lw = doc.getStringUnitWidth(line) * size / doc.internal.scaleFactor;
+                const x = (pageWidth - lw) / 2;
+                doc.text(line, x, yPos + i * lineH);
+            });
+            return lines.length * lineH;
         };
 
-        const leftText = (text: string, yPos: number, size = 9, bold = false) => {
+        const leftText = (text: string, yPos: number, size = 9, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            doc.text(text, 4, yPos);
+            const lines: string[] = doc.splitTextToSize(text, USABLE_W);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                doc.text(line, MARGIN, yPos + i * lineH);
+            });
+            return lines.length * lineH;
         };
 
         const rightText = (text: string, yPos: number, size = 9, bold = false) => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
             const textWidth = doc.getStringUnitWidth(text) * size / doc.internal.scaleFactor;
-            doc.text(text, 76 - textWidth, yPos);
+            doc.text(text, pageWidth - MARGIN - textWidth, yPos);
         };
 
-        const rowText = (left: string, right: string, yPos: number, size = 9, bold = false) => {
+        const rowText = (left: string, right: string, yPos: number, size = 9, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            doc.text(left, 4, yPos);
-            const textWidth = doc.getStringUnitWidth(right) * size / doc.internal.scaleFactor;
-            doc.text(right, 76 - textWidth, yPos);
+            const rightWidth = doc.getStringUnitWidth(right) * size / doc.internal.scaleFactor;
+            const rightX = pageWidth - MARGIN - rightWidth;
+            const leftMaxW = rightX - MARGIN - 2;
+            const lines: string[] = doc.splitTextToSize(left, leftMaxW);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                doc.text(line, MARGIN, yPos + i * lineH);
+            });
+            doc.text(right, rightX, yPos);
+            return lines.length * lineH;
         };
 
         const centerImage = (imgData: string, yPos: number, width: number, height: number) => {
@@ -213,8 +233,8 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
             if (qrCanvas) {
                 const qrImg = qrCanvas.toDataURL('image/png');
                 y += 2;
-                centerImage(qrImg, y, 30, 30);
-                y += 32;
+                centerImage(qrImg, y, 40, 40);
+                y += 42;
                 centerText("Escanea para verificar", y, 7); y += 5;
             }
         } catch (e) {
@@ -224,9 +244,29 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
         y += 2;
         centerText("¡GRACIAS POR SU PREFERENCIA!", y, 9, true); y += 5;
         doc.setFont("courier", "italic");
-        centerText("Powered by ViveresApp", y, 6);
+        centerText("Powered by ViveresApp", y, 6); y += 4;
 
+        return { doc, finalY: y };
+    };
+
+    const getExactPDFDoc = (): jsPDF => {
+        const { finalY } = buildPDFDoc(1000);
+        const exactHeight = Math.ceil(finalY + 12);
+        const { doc } = buildPDFDoc(exactHeight);
+        return doc;
+    };
+
+    const handleDownloadPDF = () => {
+        const doc = getExactPDFDoc();
         doc.save(`Cambio_${exchangeData.id}.pdf`);
+    };
+
+    const handlePreviewPDF = () => {
+        const doc = getExactPDFDoc();
+        const blob = doc.output("blob");
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
     };
 
     return (
@@ -241,6 +281,14 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                     >
                         <Mail className="h-4 w-4" />
                         Enviar Correo
+                    </button>
+                    <button
+                        onClick={handlePreviewPDF}
+                        className="flex items-center gap-2 rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-700 shadow-lg transition-colors"
+                        title="Previsualizar PDF en nueva pestaña"
+                    >
+                        <Eye className="h-4 w-4" />
+                        Vista Previa
                     </button>
                     <button
                         onClick={handleDownloadPDF}
@@ -377,7 +425,7 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                                         difference: exchangeData.total_difference_usd,
                                         date: exchangeData.created_at
                                     })}
-                                    size={60}
+                                    size={100}
                                     level="M"
                                 />
                                 <p className="text-[8px] text-gray-400 mt-1">Escanea para verificar</p>

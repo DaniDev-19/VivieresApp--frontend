@@ -13,7 +13,8 @@ import {
     Filter,
     FileSpreadsheet,
     Activity,
-    Sliders
+    Sliders,
+    Percent
 } from "lucide-react";
 import { getImageUrl } from "@/lib/utils";
 
@@ -23,6 +24,7 @@ import { ProductForm } from "@/components/inventory/ProductForm";
 import { ProductDetailModal } from "@/components/inventory/ProductDetailModal";
 import { CategoryManager } from "@/components/inventory/CategoryManager";
 import { ImportProductsModal } from "@/app/inventory/components/ImportProductsModal";
+import { BulkPriceUpdateModal } from "@/components/inventory/BulkPriceUpdateModal";
 import { CategoryFilterSelect } from "@/components/ui/CategoryFilterSelect";
 import {
     Select,
@@ -64,6 +66,23 @@ export default function InventoryPage() {
     const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
     const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
     const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
+    const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
+    const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
+
+    const toggleSelectAll = () => {
+        if (!products) return;
+        if (selectedProductIds.length === products.length) {
+            setSelectedProductIds([]);
+        } else {
+            setSelectedProductIds(products.map((p) => p.id!).filter(Boolean));
+        }
+    };
+
+    const toggleSelectProduct = (id: number) => {
+        setSelectedProductIds((prev) =>
+            prev.includes(id) ? prev.filter((pId) => pId !== id) : [...prev, id]
+        );
+    };
 
     const { data: categories } = useQuery<Category[]>({
         queryKey: ["categories"],
@@ -202,6 +221,14 @@ export default function InventoryPage() {
                     </p>
                 </div>
                 <div className="flex flex-wrap justify-end gap-2">
+                    <button
+                        onClick={() => setIsBulkPriceModalOpen(true)}
+                        title="Ajustar costos y precios masivamente por porcentaje"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                    >
+                        <Percent className="mr-2 h-4 w-4" />
+                        Ajuste Precios (%) {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}
+                    </button>
                     <Link
                         href="/inventory/movements"
                         title="Ver historial de movimientos y Kardex"
@@ -285,12 +312,21 @@ export default function InventoryPage() {
             </div>
 
 
-            {/* Table (Responsive Card Layout for Mobile could be better, but table for now) */}
+            {/* Table */}
             <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
                         <thead className="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-300">
                             <tr>
+                                <th className="w-10 px-4 py-4 text-center font-semibold">
+                                    <input
+                                        type="checkbox"
+                                        checked={Boolean(products && products.length > 0 && selectedProductIds.length === products.length)}
+                                        onChange={toggleSelectAll}
+                                        className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                        title="Seleccionar todos en esta página"
+                                    />
+                                </th>
                                 <th className="px-6 py-4 font-semibold">Producto</th>
                                 <th className="px-6 py-4 font-semibold">Costo / Precio</th>
                                 <th className="px-6 py-4 font-semibold">Existencia</th>
@@ -300,16 +336,24 @@ export default function InventoryPage() {
                         </thead>
                         <tbody>
                             {isLoading ? (
-                                <tr><td colSpan={5} className="p-8 text-center">Cargando inventario...</td></tr>
+                                <tr><td colSpan={6} className="p-8 text-center">Cargando inventario...</td></tr>
                             ) : products?.length === 0 ? (
-                                <tr><td colSpan={5} className="p-8 text-center text-gray-500">No hay productos encontrados.</td></tr>
+                                <tr><td colSpan={6} className="p-8 text-center text-gray-500">No hay productos encontrados.</td></tr>
                             ) : (
                                 products?.map((product) => (
                                     <tr
                                         key={product.id}
                                         title={product.name}
-                                        className="border-b border-gray-100 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50"
+                                        className={`border-b border-gray-100 transition-colors hover:bg-gray-50 dark:border-gray-800 dark:hover:bg-gray-800/50 ${selectedProductIds.includes(product.id!) ? "bg-indigo-50/50 dark:bg-indigo-950/20" : ""}`}
                                     >
+                                        <td className="px-4 py-4 text-center">
+                                            <input
+                                                type="checkbox"
+                                                checked={selectedProductIds.includes(product.id!)}
+                                                onChange={() => toggleSelectProduct(product.id!)}
+                                                className="h-4 w-4 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                            />
+                                        </td>
                                         <td className="px-6 py-4 font-medium text-gray-900 dark:text-white">
                                             <div className="flex items-center gap-3">
                                                 <div className="h-10 w-10 shrink-0 overflow-hidden rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700">
@@ -336,7 +380,9 @@ export default function InventoryPage() {
                                                     ${product.price_usd?.toFixed(2)}
                                                 </span>
                                                 <span className="text-xs text-gray-400">Costo: ${product.cost_price?.toFixed(2)}</span>
-                                                <span className="text-xs text-orange-400">Oferta: ${product.offer_price_usd?.toFixed(2)}</span>
+                                                {product.offer_price_usd !== null && product.offer_price_usd !== undefined && (
+                                                    <span className="text-xs text-orange-400">Oferta: ${product.offer_price_usd?.toFixed(2)}</span>
+                                                )}
                                             </div>
                                         </td>
                                         <td className="px-6 py-4">
@@ -437,6 +483,14 @@ export default function InventoryPage() {
             <ImportProductsModal
                 isOpen={isImportModalOpen}
                 onClose={() => setIsImportModalOpen(false)}
+            />
+
+            <BulkPriceUpdateModal
+                isOpen={isBulkPriceModalOpen}
+                onClose={() => setIsBulkPriceModalOpen(false)}
+                categories={categories}
+                selectedProductIds={selectedProductIds}
+                onSuccess={() => setSelectedProductIds([])}
             />
 
             <Modal

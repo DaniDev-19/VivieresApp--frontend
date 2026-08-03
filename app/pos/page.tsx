@@ -65,9 +65,9 @@ export default function POSPage() {
 
 
   const { data: customers } = useQuery({
-    queryKey: ["customers"],
+    queryKey: ["customers-all"],
     queryFn: async () => {
-      const { data } = await api.get("/customers");
+      const { data } = await api.get("/customers/all");
       return data;
     },
     staleTime: 1000 * 60 * 5,
@@ -486,7 +486,7 @@ export default function POSPage() {
         )}
       </div>
 
-      <div className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900 lg:w-72 xl:w-90 h-[500px] lg:h-full">
+      <div className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900 lg:w-72 xl:w-90 h-125 lg:h-full">
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50 p-2.5 dark:border-gray-800 dark:bg-gray-800/50 sm:p-3">
           <div className="flex min-w-0 items-center gap-2">
             <ShoppingCart className="h-4 w-4 shrink-0 text-indigo-600" />
@@ -938,7 +938,7 @@ export default function POSPage() {
                     ...customerForm,
                     email: customerForm.email.trim() || null,
                   });
-                  queryClient.invalidateQueries({ queryKey: ["customers"] });
+                  queryClient.invalidateQueries({ queryKey: ["customers-all"] });
                   setSelectedCustomer(data);
                   setShowCustomerModal(false);
                   setCustomerForm({ cedula: "", name: "", phone: "", email: "" });

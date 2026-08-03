@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Download, X, Printer } from "lucide-react";
+import { Download, X, Printer, Eye } from "lucide-react";
 import Barcode from "react-barcode";
 import { QRCodeCanvas } from "qrcode.react";
 import { jsPDF } from "jspdf";
@@ -23,43 +23,63 @@ interface WebOrderTicketProps {
 }
 
 export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps) {
-    const handleDownloadPDF = () => {
+    const buildPDFDoc = (targetHeight?: number): { doc: jsPDF; finalY: number } => {
+        const pageWidth = 80;
+        const pageHeight = targetHeight || 1000;
         const doc = new jsPDF({
             orientation: "portrait",
             unit: "mm",
-            format: [80, 250] // Ancho 80mm
+            format: [pageWidth, pageHeight]
         });
 
-        const pageWidth = 80;
-        let y = 8; // Margen superior inicial
+        let y = 8;
+        const MARGIN = 4;
+        const USABLE_W = pageWidth - MARGIN * 2;
 
-        const centerText = (text: string, yPos: number, size = 10, bold = false) => {
+        const centerText = (text: string, yPos: number, size = 10, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            const textWidth = doc.getStringUnitWidth(text) * size / doc.internal.scaleFactor;
-            const x = (pageWidth - textWidth) / 2;
-            doc.text(text, x, yPos);
+            const lines: string[] = doc.splitTextToSize(text, USABLE_W);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                const lw = doc.getStringUnitWidth(line) * size / doc.internal.scaleFactor;
+                const x = (pageWidth - lw) / 2;
+                doc.text(line, x, yPos + i * lineH);
+            });
+            return lines.length * lineH;
         };
 
-        const leftText = (text: string, yPos: number, size = 9, bold = false) => {
+        const leftText = (text: string, yPos: number, size = 9, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            doc.text(text, 4, yPos);
+            const lines: string[] = doc.splitTextToSize(text, USABLE_W);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                doc.text(line, MARGIN, yPos + i * lineH);
+            });
+            return lines.length * lineH;
         };
 
         const rightText = (text: string, yPos: number, size = 9, bold = false) => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
             const textWidth = doc.getStringUnitWidth(text) * size / doc.internal.scaleFactor;
-            doc.text(text, 76 - textWidth, yPos); 
+            doc.text(text, pageWidth - MARGIN - textWidth, yPos);
         };
 
-        const rowText = (left: string, right: string, yPos: number, size = 9, bold = false) => {
+        const rowText = (left: string, right: string, yPos: number, size = 9, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
-            doc.text(left, 4, yPos);
-            const textWidth = doc.getStringUnitWidth(right) * size / doc.internal.scaleFactor;
-            doc.text(right, 76 - textWidth, yPos);
+            const rightWidth = doc.getStringUnitWidth(right) * size / doc.internal.scaleFactor;
+            const rightX = pageWidth - MARGIN - rightWidth;
+            const leftMaxW = rightX - MARGIN - 2;
+            const lines: string[] = doc.splitTextToSize(left, leftMaxW);
+            const lineH = size * 0.352778 * 1.3;
+            lines.forEach((line: string, i: number) => {
+                doc.text(line, MARGIN, yPos + i * lineH);
+            });
+            doc.text(right, rightX, yPos);
+            return lines.length * lineH;
         };
 
         const centerImage = (imgData: string, yPos: number, width: number, height: number) => {
@@ -73,7 +93,7 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
         centerText("TICKET DE PEDIDO WEB", y, 9, true); y += 5;
 
         (doc as any).setLineDash([1, 1], 0);
-        doc.line(4, y, 76, y); y += 4; 
+        doc.line(4, y, 76, y); y += 4;
 
         centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, 9, true); y += 4;
         centerText(`Telf: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, 9, true); y += 5;
@@ -82,15 +102,15 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
         // Info Pedido
         leftText(`FECHA: ${new Date().toLocaleDateString('es-VE')} ${new Date().toLocaleTimeString('es-VE')}`, y, 8); y += 6;
         leftText("CLIENTE:", y, 8, true); y += 4;
-        leftText(order.clientName.substring(0, 35), y, 8); y += 4; 
-        if(order.clientCedula) { leftText(`CI/RIF: ${order.clientCedula}`, y, 8); y += 4; }
+        leftText(order.clientName.substring(0, 35), y, 8); y += 4;
+        if (order.clientCedula) { leftText(`CI/RIF: ${order.clientCedula}`, y, 8); y += 4; }
         doc.line(4, y, 76, y); y += 5;
 
         // Tabla
         doc.setFont("courier", "bold");
         doc.setFontSize(8);
         doc.text("DESCRIPCION", 4, y);
-        doc.text("CNT", 46, y); 
+        doc.text("CNT", 46, y);
         doc.text("TOTAL", 64, y);
         y += 2;
         doc.line(4, y, 76, y); y += 4;
@@ -105,7 +125,7 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
             const splitName = doc.splitTextToSize(item.name, 38);
             doc.text(splitName, 4, y);
             doc.text(item.quantity.toString(), 48, y);
-            
+
             const priceStr = `$${itemTotal.toFixed(2)}`;
             const priceWidth = doc.getStringUnitWidth(priceStr) * 9 / doc.internal.scaleFactor;
             doc.text(priceStr, 76 - priceWidth, y);
@@ -164,8 +184,9 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
             if (qrCanvas) {
                 const qrImg = qrCanvas.toDataURL('image/png');
                 y += 2;
-                centerImage(qrImg, y, 30, 30);
-                y += 32;
+                centerImage(qrImg, y, 40, 40);
+                y += 42;
+                centerText("Escanea para verificar", y, 7); y += 5;
             }
         } catch (e) {
             console.error("Error capturing canvas:", e);
@@ -175,16 +196,44 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
         centerText("¡TU PEDIDO ESTA SIENDO PROCESADO!", y, 8, true); y += 5;
         centerText("Muestra este ticket en tienda", y, 7); y += 5;
         doc.setFont("courier", "italic");
-        centerText("Powered by ViveresApp", y, 6);
+        centerText("Powered by ViveresApp", y, 6); y += 4;
 
+        return { doc, finalY: y };
+    };
+
+    const getExactPDFDoc = (): jsPDF => {
+        const { finalY } = buildPDFDoc(1000);
+        const exactHeight = Math.ceil(finalY + 12);
+        const { doc } = buildPDFDoc(exactHeight);
+        return doc;
+    };
+
+    const handleDownloadPDF = () => {
+        const doc = getExactPDFDoc();
         doc.save(`Ticket_Pedido_${Date.now()}.pdf`);
     };
 
+    const handlePreviewPDF = () => {
+        const doc = getExactPDFDoc();
+        const blob = doc.output("blob");
+        const url = URL.createObjectURL(blob);
+        window.open(url, "_blank");
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+    };
+
     return (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
+        <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
             <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl overflow-y-auto max-h-[90vh] custom-scrollbar">
 
                 <div className="flex gap-2 justify-center mb-4 sticky top-0 bg-white py-2 z-10 border-b border-gray-100">
+                    <button
+                        onClick={handlePreviewPDF}
+                        className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-3 text-sm font-bold text-white hover:bg-violet-700 shadow-lg transition-colors"
+                        title="Previsualizar PDF"
+                    >
+                        <Eye className="h-4 w-4" />
+                        Vista Previa
+                    </button>
                     <button
                         onClick={handleDownloadPDF}
                         className="flex-1 flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white hover:bg-indigo-700 shadow-lg transition-colors"
@@ -276,7 +325,7 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
                         <div id="web-ticket-qr" className="mt-1 flex flex-col items-center">
                             <QRCodeCanvas
                                 value={JSON.stringify({ client: order.clientName, ref: order.refCode })}
-                                size={60}
+                                size={100}
                                 level="M"
                             />
                             <p className="text-[8px] text-gray-400 mt-1">Tu pedido está en proceso</p>

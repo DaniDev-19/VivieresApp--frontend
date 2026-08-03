@@ -250,16 +250,16 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                             <span className="absolute left-3 top-2.5 text-gray-400">$</span>
                             <input
                                 type="number"
-                                step="0.01"
-                                    min="0"
-                                    required
-                                    value={formData.cost_price || ""}
-                                    onChange={(e) => {
-                                        const raw = parseFloat(e.target.value);
-                                        const parsed = isNaN(raw) ? 0 : raw;
-                                        const normalized = parsed > 0 && parsed < 1 ? 1 : Math.max(0, parsed);
-                                        setFormData({ ...formData, cost_price: normalized });
-                                    }}
+                                step="any"
+                                min="0"
+                                required
+                                value={formData.cost_price ?? ""}
+                                onChange={(e) => {
+                                    const raw = e.target.value.replace(',', '.');
+                                    const parsed = raw === "" ? 0 : parseFloat(raw);
+                                    const normalized = isNaN(parsed) ? 0 : Math.max(0, parsed);
+                                    setFormData({ ...formData, cost_price: normalized });
+                                }}
                                 className="w-full rounded-lg border border-gray-200 bg-white p-2.5 pl-7 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
                             />
                         </div>
@@ -271,7 +271,7 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                             </label>
                             <input
                                 type="number"
-                                step="0.01"
+                                step="any"
                                 value={formData.profit_margin || 0}
                                 onChange={(e) => setFormData({ ...formData, profit_margin: parseFloat(e.target.value) || 0 })}
                                 className="w-full rounded-lg border border-gray-200 bg-white p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900"
@@ -284,7 +284,7 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                             </label>
                             <input
                                 type="number"
-                                step="0.01"
+                                step="any"
                                 min="0"
                                 max="1"
                                 value={formData.tax_rate || 0}
@@ -310,18 +310,19 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                             <span className="absolute left-3 top-2.5 text-gray-400">$</span>
                             <input
                                 type="number"
-                                step="0.01"
-                                    min="0"
-                                    value={formData.offer_price_usd ?? ""}
-                                    onChange={(e) => {
-                                        const raw = e.target.value;
-                                        const parsed = raw ? parseFloat(raw) : null;
-                                        const normalized = parsed == null ? null : (parsed > 0 && parsed < 1 ? 1 : Math.max(0, parsed));
-                                        setFormData({
-                                            ...formData,
-                                            offer_price_usd: normalized,
-                                        });
-                                    }}
+                                step="any"
+                                min="0"
+                                value={formData.offer_price_usd ?? ""}
+                                onChange={(e) => {
+                                    const raw = e.target.value.replace(',', '.');
+                                    if (raw === "") {
+                                        setFormData({ ...formData, offer_price_usd: null });
+                                    } else {
+                                        const parsed = parseFloat(raw);
+                                        const normalized = isNaN(parsed) ? null : Math.max(0, parsed);
+                                        setFormData({ ...formData, offer_price_usd: normalized });
+                                    }
+                                }}
                                 className="w-full rounded-lg border border-orange-200 bg-orange-50/50 p-2.5 pl-7 text-sm outline-none focus:border-orange-500 focus:ring-1 focus:ring-orange-500 dark:border-orange-800 dark:bg-orange-900/10 dark:text-white"
                                 placeholder="Opcional — precio fijo sin margen"
                             />
