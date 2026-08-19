@@ -5,8 +5,6 @@ import api from "@/lib/api";
 import {
     CreditCard,
     DollarSign,
-    Package,
-    ShoppingCart,
     TrendingUp,
     AlertTriangle,
     Users,
@@ -119,7 +117,7 @@ export default function DashboardPage() {
                     </h3>
                     <div className="pl-0">
                         {isLoadingChart ? (
-                            <div className="h-[350px] flex items-center justify-center animate-pulse bg-gray-50 rounded-lg">Cargando gráfica...</div>
+                            <div className="h-87.5 flex items-center justify-center animate-pulse bg-gray-50 rounded-lg">Cargando gráfica...</div>
                         ) : (
                             <SalesChart data={chartData} />
                         )}
@@ -132,7 +130,7 @@ export default function DashboardPage() {
                         <CreditCard className="h-5 w-5 text-indigo-600" /> Ventas Recientes
                     </h3>
 
-                    <div className="flex-1 overflow-y-auto pr-1 space-y-4 max-h-[350px]">
+                    <div className="flex-1 overflow-y-auto pr-1 space-y-4 max-h-87.5">
                         {isLoadingStats ? (
                             <div className="space-y-3">
                                 {[1, 2, 3].map(i => <div key={i} className="h-16 bg-gray-50 animate-pulse rounded-lg" />)}

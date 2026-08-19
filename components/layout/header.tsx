@@ -2,7 +2,7 @@
 import React from "react";
 import { useAuthStore } from "@/store/authStore";
 import { useUIStore } from "@/store/uiStore";
-import { Bell, UserCircle, Menu, Sun, Moon, PanelLeftClose, PanelLeft } from "lucide-react";
+import { UserCircle, Menu, Sun, Moon, PanelLeftClose, PanelLeft } from "lucide-react";
 import { useTheme } from "next-themes";
 import { NotificationDropdown } from "./NotificationDropdown";
 

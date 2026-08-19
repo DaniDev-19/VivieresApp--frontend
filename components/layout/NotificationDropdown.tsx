@@ -91,7 +91,7 @@ export function NotificationDropdown() {
                     )}
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
-                <ScrollArea className="h-[350px]">
+                <ScrollArea className="h-87.5">
                     {notifications.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-12 text-gray-400">
                             <Bell className="h-12 w-12 mb-2 opacity-20" />

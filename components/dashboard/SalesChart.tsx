@@ -11,7 +11,7 @@ interface ChartData {
 
 export function SalesChart({ data }: { data: ChartData[] }) {
     if (!data || data.length === 0) {
-        return <div className="h-[300px] flex items-center justify-center text-gray-400">No data available</div>;
+        return <div className="h-75 flex items-center justify-center text-gray-400">No data available</div>;
     }
 
     return (

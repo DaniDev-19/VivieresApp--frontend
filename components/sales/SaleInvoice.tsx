@@ -1,8 +1,9 @@
 "use client";
 
-import { Printer, Download, X, FileText } from "lucide-react";
+import { Printer, Download, X, FileText, Palette } from "lucide-react";
 import { jsPDF } from "jspdf";
 import autoTable from 'jspdf-autotable';
+import Link from 'next/link';
 
 interface SaleInvoiceProps {
     sale: {
@@ -50,7 +51,7 @@ export function SaleInvoice({ sale, rates, onClose }: SaleInvoiceProps) {
         // Left side: Business Info with dynamic Y and wrapping
         doc.setFontSize(10);
         doc.setTextColor(100);
-        
+
         let leftY = 32;
         doc.text(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, 20, leftY);
         leftY += 5;
@@ -192,12 +193,21 @@ export function SaleInvoice({ sale, rates, onClose }: SaleInvoiceProps) {
                         </div>
                     </div>
                     <div className="flex gap-2">
+                        <Link
+                            href="/sales/facturero"
+                            title="Dirigirse a Diseñador de Facturas"
+                            className="cursor-pointer flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-bold text-white hover:bg-slate-800 transition-all shadow-md"
+                        >
+                            <Palette className="h-4 w-4" />
+                            Diseñador de Facturero
+                        </Link>
                         <button
                             onClick={handleDownloadPDF}
-                            className="flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20 transition-all hover:scale-105 active:scale-95"
+                            title="Descargar en PDF"
+                            className="cursor-pointer flex items-center gap-2 rounded-xl bg-indigo-600 px-6 py-2.5 text-sm font-bold text-white hover:bg-indigo-700 shadow-lg shadow-indigo-500/20 transition-all"
                         >
                             <Download className="h-4 w-4" />
-                            Descargar Carta (Carta)
+                            Descargar PDF
                         </button>
                         <button
                             onClick={onClose}

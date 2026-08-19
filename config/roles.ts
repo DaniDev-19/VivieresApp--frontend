@@ -6,7 +6,7 @@ import {
     Users,
     FileText,
     Settings,
-    LogOut,
+    BookType,
     ScanBarcode,
     Store,
     ShoppingBag,
@@ -36,6 +36,7 @@ export const ROLE_PERMISSIONS: NavItem[] = [
     { name: "Pedidos Web", href: "/web-orders", icon: ShoppingBag, roles: ['admin', 'delivery'] },
     { name: "Envíos (Delivery)", href: "/deliveries", icon: Truck, roles: ['admin', 'worker', 'delivery'] },
     { name: "Reportes", href: "/reports", icon: FileText, roles: ['admin'] },
-    { name: "Tienda (Vista Cliente)", href: "/", icon: Store, roles: ['admin', 'worker'] },
+    { name: "Facturero", href: "/sales/facturero", icon: BookType, roles: ['admin', 'worker'] },
     { name: "Configuración", href: "/settings", icon: Settings, roles: ['admin'] },
+    { name: "Tienda (Vista Cliente)", href: "/", icon: Store, roles: ['admin', 'worker'] },
 ];

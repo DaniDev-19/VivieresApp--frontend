@@ -58,8 +58,6 @@ export default function RootPage() {
     });
     const bcvRate = (rates as Rate[])?.find(r => r.currency === "BCV")?.rate || 0;
 
-    // Ya que usamos el filtrado del backend, no necesitamos filtrar de nuevo aquí
-    // pero mantenemos la referencia para el resto del código
     const filteredProducts = products;
 
     return (
