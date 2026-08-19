@@ -170,14 +170,24 @@ export default function CustomersPage() {
             {/* Search */}
             <div className="flex items-center gap-4 rounded-xl bg-white p-4 shadow-sm dark:bg-gray-900 border border-gray-100 dark:border-gray-800">
                 <div className="relative flex-1">
-                    <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                    <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                     <input
                         type="text"
                         placeholder="Buscar por nombre, cédula o teléfono..."
                         value={search}
                         onChange={handleSearch}
-                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 pl-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                     />
+                    {search && (
+                        <button
+                            type="button"
+                            title="Limpiar campo"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                            onClick={() => { setSearch(""); setPage(1); }}
+                        >
+                            <Trash2 className="h-4 w-4 shrink-0" />
+                        </button>
+                    )}
                 </div>
             </div>
 

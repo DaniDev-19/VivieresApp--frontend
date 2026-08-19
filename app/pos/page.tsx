@@ -55,6 +55,7 @@ export default function POSPage() {
   const [isProcessing, setIsProcessing] = useState(false);
   const [completedSale, setCompletedSale] = useState<any>(null);
   const [selectedCustomer, setSelectedCustomer] = useState<any>(null);
+  const [customerSearch, setCustomerSearch] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<string>("Efectivo_USD");
   const [showCustomerModal, setShowCustomerModal] = useState(false);
   const [customerForm, setCustomerForm] = useState({ cedula: "", name: "", phone: "", email: "" });
@@ -215,12 +216,22 @@ export default function POSPage() {
       const matches = (data as Product[]).filter((p) => p.stock_quantity > 0);
 
       if (matches.length === 1) {
-        addToCart(matches[0], "normal");
-        setSearch("");
-        setDebouncedSearch("");
-        setPage(1);
-        inputRef.current?.focus();
-        toast.success("Agregado al carrito", { description: matches[0].name, duration: 1500 });
+        const res = addToCart(matches[0], "normal");
+        if (res.success) {
+          setSearch("");
+          setDebouncedSearch("");
+          setPage(1);
+          inputRef.current?.focus();
+          toast.success("Agregado al carrito", {
+            description: `${matches[0].name} (${res.quantity}/${matches[0].stock_quantity} en carrito)`,
+            duration: 1500,
+          });
+        } else {
+          toast.error("Stock máximo alcanzado", {
+            description: `El producto "${matches[0].name}" solo tiene ${matches[0].stock_quantity} unidad(es) disponible(s).`,
+            duration: 2500,
+          });
+        }
       } else if (matches.length === 0) {
         toast.error("Producto no encontrado", { description: `Sin resultados para "${term}"` });
       } else {
@@ -376,6 +387,16 @@ export default function POSPage() {
               className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-gray-400 dark:text-white sm:text-base"
               autoComplete="off"
             />
+            {search && (
+              <button
+                type="button"
+                title="Limpiar campo"
+                className="bg-tranparent rounded cursor-pointer"
+                onClick={() => setSearch("")}
+              >
+                <Trash2 className="h-4 w-4  shrink-0 text-red-500 dark:text-indigo-400 cursor-pointer hover:text-red-600 dark:hover:text-indigo-500" />
+              </button>
+            )}
             {isLoading && (
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600 dark:text-indigo-400" />
             )}
@@ -434,15 +455,26 @@ export default function POSPage() {
               <PosProductList
                 products={displayProducts}
                 isLoading={isLoading}
+                cartItems={cart}
                 onAdd={(product, priceType) => {
-                  addToCart(product, priceType);
+                  const res = addToCart(product, priceType);
                   inputRef.current?.focus();
-                  toast.success(
-                    priceType === "offer"
-                      ? "Agregado en oferta"
-                      : "Agregado al carrito",
-                    { description: product.name, duration: 1500 },
-                  );
+                  if (res.success) {
+                    toast.success(
+                      priceType === "offer"
+                        ? "Agregado en oferta"
+                        : "Agregado al carrito",
+                      {
+                        description: `${product.name} (${res.quantity}/${product.stock_quantity} en carrito)`,
+                        duration: 1500,
+                      },
+                    );
+                  } else {
+                    toast.error("Stock máximo alcanzado", {
+                      description: `El producto "${product.name}" solo tiene ${product.stock_quantity} unidad(es) disponible(s).`,
+                      duration: 2500,
+                    });
+                  }
                 }}
                 onViewDetail={setDetailProduct}
               />
@@ -561,32 +593,50 @@ export default function POSPage() {
             Cliente (Opcional)
           </label>
 
-          {/* Contenedor en columna para organizar el Input y el Select */}
+
           <div className="flex flex-col gap-2">
-            {/* Input de búsqueda rápida por cédula o nombre */}
-            <input
-              type="text"
-              title="Buscar cliente por cédula o nombre"
-              aria-label="Buscar cliente por cédula o nombre"
-              placeholder="Buscar por cédula o nombre..."
-              onChange={(e) => {
-                const query = e.target.value.trim().toLowerCase();
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
+              <input
+                type="text"
+                title="Buscar cliente por cédula o nombre"
+                aria-label="Buscar cliente por cédula o nombre"
+                placeholder="Buscar por cédula o nombre..."
+                value={customerSearch}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setCustomerSearch(val);
+                  const query = val.trim().toLowerCase();
 
-                if (!query) {
-                  setSelectedCustomer(null);
-                  return;
-                }
+                  if (!query) {
+                    setSelectedCustomer(null);
+                    return;
+                  }
 
-                const found = customers?.find((c: any) => {
-                  const cedula = c.cedula?.toString().toLowerCase() || "";
-                  const name = c.name?.toLowerCase() || "";
-                  return cedula.includes(query) || name.includes(query);
-                });
+                  const found = customers?.find((c: any) => {
+                    const cedula = c.cedula?.toString().toLowerCase() || "";
+                    const name = c.name?.toLowerCase() || "";
+                    return cedula.includes(query) || name.includes(query);
+                  });
 
-                setSelectedCustomer(found || null);
-              }}
-              className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
-            />
+                  setSelectedCustomer(found || null);
+                }}
+                className="w-full rounded-lg border border-gray-200 bg-gray-50 py-2 pl-9 pr-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              />
+              {customerSearch && (
+                <button
+                  type="button"
+                  title="Limpiar campo"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                  onClick={() => {
+                    setCustomerSearch("");
+                    setSelectedCustomer(null);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4 shrink-0" />
+                </button>
+              )}
+            </div>
 
             <div className="flex justify-end gap-2">
               <Select
@@ -596,6 +646,11 @@ export default function POSPage() {
                     (c: any) => c.id === parseInt(value),
                   );
                   setSelectedCustomer(value === "none" ? null : customer || null);
+                  if (value === "none") {
+                    setCustomerSearch("");
+                  } else if (customer) {
+                    setCustomerSearch(customer.name);
+                  }
                 }}
               >
                 <SelectTrigger className="flex-1 rounded-lg border border-gray-200 bg-gray-50 px-2 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
@@ -715,9 +770,15 @@ export default function POSPage() {
                     {item.quantity}
                   </span>
                   <button
-                    onClick={() =>
-                      updateQuantity(item.product_id, item.quantity + 1)
-                    }
+                    onClick={() => {
+                      const res = updateQuantity(item.product_id, item.quantity + 1, item.stock_quantity);
+                      if (!res.success && res.reason === "max_stock_reached") {
+                        toast.error("Stock máximo alcanzado", {
+                          description: `El producto "${item.name}" solo tiene ${res.maxStock ?? item.stock_quantity} unidad(es) disponible(s).`,
+                          duration: 2500,
+                        });
+                      }
+                    }}
                     className="cursor-pointer rounded-md p-1 hover:bg-gray-200 dark:hover:bg-gray-700"
                     title="Aumentar cantidad"
                   >

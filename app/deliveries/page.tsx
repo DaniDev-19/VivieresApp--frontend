@@ -47,7 +47,7 @@ const renderItemsDetail = (itemsDetail: string) => {
     } catch (e) {
         // Fallback
     }
-    return <span className="text-xs block max-w-[150px] truncate" title={itemsDetail}>{itemsDetail}</span>;
+    return <span className="text-xs block max-w-37.5 truncate" title={itemsDetail}>{itemsDetail}</span>;
 };
 
 export default function DeliveriesPage() {
@@ -432,14 +432,24 @@ export default function DeliveriesPage() {
             {/* Filters */}
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between bg-white dark:bg-gray-900 p-4 rounded-xl border border-gray-200 dark:border-gray-800 shadow-xs">
                 <div className="relative flex-1 max-w-md">
-                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
                     <input
                         type="text"
                         placeholder="Buscar por descripción, dirección o repartidor..."
                         value={search}
                         onChange={(e) => setSearch(e.target.value)}
-                        className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-4 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                        className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                     />
+                    {search && (
+                        <button
+                            type="button"
+                            title="Limpiar campo"
+                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                            onClick={() => setSearch("")}
+                        >
+                            <Trash2 className="h-4 w-4 shrink-0" />
+                        </button>
+                    )}
                 </div>
                 <div className="flex items-center gap-3">
                     <label htmlFor="deliveries-status-filter" className="text-sm font-medium text-gray-500">Filtrar por estado:</label>
@@ -512,7 +522,7 @@ export default function DeliveriesPage() {
                                         </td>
                                         <td className="px-6 py-4">
                                             {delivery.address ? (
-                                                <div className="flex items-start gap-1 max-w-[200px]">
+                                                <div className="flex items-start gap-1 max-w-50">
                                                     <MapPin className="h-3.5 w-3.5 text-gray-400 mt-0.5 shrink-0" />
                                                     <span className="text-xs text-gray-800 dark:text-gray-200 line-clamp-2">{delivery.address}</span>
                                                 </div>
@@ -873,7 +883,7 @@ export default function DeliveriesPage() {
                                     </div>
 
                                     {/* Selected Products List */}
-                                    <div className="flex-1 min-h-[200px] max-h-[300px] overflow-y-auto rounded-lg border border-gray-100 dark:border-gray-800 p-2 space-y-2 bg-gray-50/50 dark:bg-gray-950/20">
+                                    <div className="flex-1 min-h-50 max-h-75 overflow-y-auto rounded-lg border border-gray-100 dark:border-gray-800 p-2 space-y-2 bg-gray-50/50 dark:bg-gray-950/20">
                                         {selectedProducts.length === 0 ? (
                                             <div className="flex h-full flex-col items-center justify-center text-center p-4">
                                                 <Truck className="h-8 w-8 text-gray-300 dark:text-gray-700 mb-1" />

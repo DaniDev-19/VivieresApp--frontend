@@ -772,7 +772,7 @@ export default function ReportsPage() {
                 {activeTab === "labels" && (
                     <div className="grid gap-6 lg:grid-cols-2">
                         {/* Product Selector */}
-                        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 flex flex-col h-[600px]">
+                        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 flex flex-col h-150">
                             <h3 className="text-lg font-medium text-gray-900 dark:text-white mb-4">1. Seleccionar Productos</h3>
                             <div className="relative mb-4">
                                 <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
@@ -783,6 +783,13 @@ export default function ReportsPage() {
                                     onChange={(e) => setProductSearch(e.target.value)}
                                     className="w-full rounded-lg border border-gray-200 py-2 pl-9 pr-4 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                                 />
+                                {/* <button
+                                    title="Limpiar campo"
+                                    className="bg-tranparent rounded cursor-pointer"
+                                    onClick={() => setProductSearch("")}
+                                >
+                                    <Trash2 className="h-4 w-4  shrink-0 text-red-500 dark:text-indigo-400 cursor-pointer hover:text-red-600 dark:hover:text-indigo-500" />
+                                </button> */}
                             </div>
 
                             <div className="flex-1 overflow-y-auto space-y-2 pr-2">
@@ -806,7 +813,7 @@ export default function ReportsPage() {
                         </div>
 
                         {/* Print Queue */}
-                        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 flex flex-col h-[600px]">
+                        <div className="rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900 flex flex-col h-150">
                             <div className="flex items-center justify-between mb-4">
                                 <h3 className="text-lg font-medium text-gray-900 dark:text-white">2. Cola de Impresión</h3>
                                 <span className="text-xs font-medium px-2 py-1 bg-gray-100 rounded-full dark:bg-gray-800">
@@ -864,7 +871,7 @@ export default function ReportsPage() {
                     <div className="space-y-6">
                         {/* Filters */}
                         <div className="rounded-xl border border-gray-100 bg-white p-4 shadow-sm dark:border-gray-800 dark:bg-gray-900 flex flex-wrap items-end gap-4">
-                            <div className="flex-1 min-w-[200px]">
+                            <div className="flex-1 min-w-50">
                                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Desde</label>
                                 <input
                                     type="date"
@@ -873,7 +880,7 @@ export default function ReportsPage() {
                                     className="w-full rounded-xl border border-gray-100 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-800 dark:bg-gray-800 dark:text-white transition-all"
                                 />
                             </div>
-                            <div className="flex-1 min-w-[200px]">
+                            <div className="flex-1 min-w-50">
                                 <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Hasta</label>
                                 <input
                                     type="date"
@@ -1185,7 +1192,7 @@ export default function ReportsPage() {
                                 Exporta un informe en Excel con todas las devoluciones de dinero y cambios de productos registrados.
                             </p>
                             <div className="flex flex-wrap items-end gap-4">
-                                <div className="flex-1 min-w-[200px]">
+                                <div className="flex-1 min-w-50">
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Desde</label>
                                     <input
                                         type="date"
@@ -1194,7 +1201,7 @@ export default function ReportsPage() {
                                         className="w-full rounded-xl border border-gray-100 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-800 dark:bg-gray-800 dark:text-white transition-all"
                                     />
                                 </div>
-                                <div className="flex-1 min-w-[200px]">
+                                <div className="flex-1 min-w-50">
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Hasta</label>
                                     <input
                                         type="date"
@@ -1236,7 +1243,7 @@ export default function ReportsPage() {
                                 Exporta un informe detallado con los pedidos web recibidos, su estatus, método de pago y montos totales.
                             </p>
                             <div className="flex flex-wrap items-end gap-4">
-                                <div className="flex-1 min-w-[200px]">
+                                <div className="flex-1 min-w-50">
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Desde</label>
                                     <input
                                         type="date"
@@ -1245,7 +1252,7 @@ export default function ReportsPage() {
                                         className="w-full rounded-xl border border-gray-100 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-800 dark:bg-gray-800 dark:text-white transition-all"
                                     />
                                 </div>
-                                <div className="flex-1 min-w-[200px]">
+                                <div className="flex-1 min-w-50">
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Hasta</label>
                                     <input
                                         type="date"
@@ -1287,7 +1294,7 @@ export default function ReportsPage() {
                                 Exporta un informe con los gastos, cantidad de viajes y estatus de los envíos realizados.
                             </p>
                             <div className="flex flex-wrap items-end gap-4">
-                                <div className="flex-1 min-w-[200px]">
+                                <div className="flex-1 min-w-50">
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Desde</label>
                                     <input
                                         type="date"
@@ -1296,7 +1303,7 @@ export default function ReportsPage() {
                                         className="w-full rounded-xl border border-gray-100 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-800 dark:bg-gray-800 dark:text-white transition-all"
                                     />
                                 </div>
-                                <div className="flex-1 min-w-[200px]">
+                                <div className="flex-1 min-w-50">
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Periodo Hasta</label>
                                     <input
                                         type="date"
@@ -1305,10 +1312,10 @@ export default function ReportsPage() {
                                         className="w-full rounded-xl border border-gray-100 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-800 dark:bg-gray-800 dark:text-white transition-all"
                                     />
                                 </div>
-                                <div className="flex-1 min-w-[200px]">
+                                <div className="flex-1 min-w-50">
                                     <label className="block text-xs font-bold text-gray-500 uppercase tracking-wider mb-1.5">Estatus del Viaje</label>
                                     <Select value={delivStatus} onValueChange={setDelivStatus}>
-                                        <SelectTrigger className="w-full h-[42px] rounded-xl border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-800 text-sm">
+                                        <SelectTrigger className="w-full h-10.5 rounded-xl border-gray-100 bg-white dark:border-gray-800 dark:bg-gray-800 text-sm">
                                             <SelectValue placeholder="Todos" />
                                         </SelectTrigger>
                                         <SelectContent className="rounded-xl border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shadow-xl">

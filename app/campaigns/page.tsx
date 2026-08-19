@@ -7,6 +7,7 @@ import { formatWhatsAppLink } from "@/lib/utils";
 import {
     Megaphone,
     Search,
+    Trash2,
     CreditCard,
     Phone,
     MessageSquare,
@@ -438,7 +439,7 @@ export default function CampaignsPage() {
                                         Mensaje
                                     </label>
                                     <textarea
-                                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white resize-y min-h-[120px]"
+                                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-3 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white resize-y min-h-30"
                                         value={messageTemplate}
                                         onChange={(e) => setMessageTemplate(e.target.value)}
                                         placeholder="Escribe tu promoción aquí..."
@@ -484,7 +485,7 @@ export default function CampaignsPage() {
                                     <MessageSquare className="w-4 h-4 text-emerald-600" />
                                     Previsualización en tiempo real
                                 </h3>
-                                <div className="rounded-lg bg-[#efeae2] dark:bg-gray-950 p-4 border border-gray-200 dark:border-gray-800/80 min-h-[140px] flex flex-col justify-end relative overflow-hidden">
+                                <div className="rounded-lg bg-[#efeae2] dark:bg-gray-950 p-4 border border-gray-200 dark:border-gray-800/80 min-h-35 flex flex-col justify-end relative overflow-hidden">
                                     <div className="absolute top-0 inset-x-0 bg-[#005c4b] dark:bg-emerald-950 px-3 py-2 flex items-center gap-2">
                                         <div className="w-6 h-6 rounded-full bg-emerald-700 flex items-center justify-center text-[10px] text-white font-bold uppercase">
                                             M
@@ -514,14 +515,24 @@ export default function CampaignsPage() {
                                     </span>
                                 </div>
                                 <div className="relative">
-                                    <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
                                     <input
                                         type="text"
                                         placeholder="Buscar por nombre, cédula..."
                                         value={search}
                                         onChange={handleSearch}
-                                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 pl-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                                     />
+                                    {search && (
+                                        <button
+                                            type="button"
+                                            title="Limpiar campo"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                                            onClick={() => { setSearch(""); setPage(1); }}
+                                        >
+                                            <Trash2 className="h-4 w-4 shrink-0" />
+                                        </button>
+                                    )}
                                 </div>
                             </div>
 
@@ -737,7 +748,7 @@ export default function CampaignsPage() {
                                     </div>
                                     <iframe
                                         srcDoc={getEmailHtml(sampleCustomer.name)}
-                                        className="w-full h-[400px] bg-white"
+                                        className="w-full h-100 bg-white"
                                         title="Email Realtime Preview"
                                     />
                                 </div>
@@ -775,14 +786,24 @@ export default function CampaignsPage() {
                                     </button>
                                 </div>
                                 <div className="relative">
-                                    <Search className="absolute left-3 top-3 h-4 w-4 text-gray-400" />
+                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
                                     <input
                                         type="text"
                                         placeholder="Buscar por nombre, cédula..."
                                         value={search}
                                         onChange={handleSearch}
-                                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 pl-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                        className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                                     />
+                                    {search && (
+                                        <button
+                                            type="button"
+                                            title="Limpiar campo"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                                            onClick={() => { setSearch(""); setPage(1); }}
+                                        >
+                                            <Trash2 className="h-4 w-4 shrink-0" />
+                                        </button>
+                                    )}
                                 </div>
                             </div>
 
@@ -809,7 +830,7 @@ export default function CampaignsPage() {
                                                                 <div className="flex flex-col">
                                                                     <span className="font-medium text-gray-900 dark:text-white text-sm">{customer.name}</span>
                                                                     {customer.email ? (
-                                                                        <span className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5 truncate max-w-[180px]">
+                                                                        <span className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5 truncate max-w-45">
                                                                             <Mail className="w-3 h-3" /> {customer.email}
                                                                         </span>
                                                                     ) : (

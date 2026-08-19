@@ -21,6 +21,7 @@ import {
     TrendingDown,
     Activity,
     Search,
+    Trash2,
     X,
     ChevronLeft,
     ChevronRight,
@@ -78,12 +79,12 @@ const MOVEMENT_TYPES = [
 ];
 
 const TYPE_STYLES: Record<string, { color: string; bg: string; icon: React.ElementType }> = {
-    sale:         { color: "text-red-600 dark:text-red-400",    bg: "bg-red-100 dark:bg-red-900/30",    icon: ShoppingCart },
-    purchase:     { color: "text-green-600 dark:text-green-400", bg: "bg-green-100 dark:bg-green-900/30", icon: Truck },
-    return:       { color: "text-blue-600 dark:text-blue-400",  bg: "bg-blue-100 dark:bg-blue-900/30",  icon: RotateCcw },
-    exchange_in:  { color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-100 dark:bg-purple-900/30", icon: Repeat },
+    sale: { color: "text-red-600 dark:text-red-400", bg: "bg-red-100 dark:bg-red-900/30", icon: ShoppingCart },
+    purchase: { color: "text-green-600 dark:text-green-400", bg: "bg-green-100 dark:bg-green-900/30", icon: Truck },
+    return: { color: "text-blue-600 dark:text-blue-400", bg: "bg-blue-100 dark:bg-blue-900/30", icon: RotateCcw },
+    exchange_in: { color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-100 dark:bg-purple-900/30", icon: Repeat },
     exchange_out: { color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-100 dark:bg-amber-900/30", icon: Repeat },
-    adjustment:   { color: "text-indigo-600 dark:text-indigo-400", bg: "bg-indigo-100 dark:bg-indigo-900/30", icon: Sliders },
+    adjustment: { color: "text-indigo-600 dark:text-indigo-400", bg: "bg-indigo-100 dark:bg-indigo-900/30", icon: Sliders },
 };
 
 
@@ -332,7 +333,7 @@ export default function InventoryMovementsPage() {
                     <div ref={searchContainerRef} className="relative lg:col-span-1">
                         <label className="block text-xs font-medium text-gray-500 mb-1">Producto</label>
                         <div className="relative">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400 pointer-events-none" />
                             <input
                                 type="text"
                                 value={selectedProduct ? selectedProduct.name : productSearch}
@@ -346,23 +347,27 @@ export default function InventoryMovementsPage() {
                                     if (productSearch.length > 1) setShowProductDropdown(true);
                                 }}
                                 placeholder="Buscar producto..."
-                                className="w-full pl-9 pr-8 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
+                                className="w-full pl-9 pr-9 py-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500"
                             />
                             {selectedProduct ? (
                                 <button
+                                    type="button"
+                                    title="Limpiar campo"
                                     onClick={() => { setSelectedProduct(null); setProductSearch(""); }}
-                                    className="absolute right-2 top-2.5 text-gray-400 hover:text-gray-600"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
                                 >
-                                    <X className="h-4 w-4" />
+                                    <Trash2 className="h-4 w-4 shrink-0" />
                                 </button>
-                            ) : productSearch && (
+                            ) : productSearch ? (
                                 <button
+                                    type="button"
+                                    title="Limpiar campo"
                                     onClick={() => { setProductSearch(""); setShowProductDropdown(false); }}
-                                    className="absolute right-2 top-2.5 text-gray-400 hover:text-gray-600"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
                                 >
-                                    <X className="h-4 w-4" />
+                                    <Trash2 className="h-4 w-4 shrink-0" />
                                 </button>
-                            )}
+                            ) : null}
                         </div>
                         {showProductDropdown && !selectedProduct && (productsData?.items?.length ?? 0) > 0 && (
                             <div className="absolute z-50 top-full left-0 right-0 mt-1 bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-700 rounded-xl shadow-xl overflow-hidden max-h-56 overflow-y-auto">
@@ -401,7 +406,7 @@ export default function InventoryMovementsPage() {
                                 setPage(1);
                             }}
                         >
-                            <SelectTrigger className="w-full h-[38px] bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-sm">
+                            <SelectTrigger className="w-full h-9.5 bg-gray-50 dark:bg-gray-800 border-gray-200 dark:border-gray-700 text-sm">
                                 <SelectValue placeholder="Todos los movimientos" />
                             </SelectTrigger>
                             <SelectContent>
@@ -590,11 +595,11 @@ interface SummaryCardProps {
 }
 
 const COLOR_MAP = {
-    green:  { bg: "bg-green-50 dark:bg-green-900/20",  icon: "text-green-600 dark:text-green-400",  val: "text-green-700 dark:text-green-300" },
-    red:    { bg: "bg-red-50 dark:bg-red-900/20",      icon: "text-red-600 dark:text-red-400",      val: "text-red-700 dark:text-red-300" },
-    blue:   { bg: "bg-blue-50 dark:bg-blue-900/20",    icon: "text-blue-600 dark:text-blue-400",    val: "text-blue-700 dark:text-blue-300" },
-    purple: { bg: "bg-purple-50 dark:bg-purple-900/20",icon: "text-purple-600 dark:text-purple-400",val: "text-purple-700 dark:text-purple-300" },
-    amber:  { bg: "bg-amber-50 dark:bg-amber-900/20",  icon: "text-amber-600 dark:text-amber-400",  val: "text-amber-700 dark:text-amber-300" },
+    green: { bg: "bg-green-50 dark:bg-green-900/20", icon: "text-green-600 dark:text-green-400", val: "text-green-700 dark:text-green-300" },
+    red: { bg: "bg-red-50 dark:bg-red-900/20", icon: "text-red-600 dark:text-red-400", val: "text-red-700 dark:text-red-300" },
+    blue: { bg: "bg-blue-50 dark:bg-blue-900/20", icon: "text-blue-600 dark:text-blue-400", val: "text-blue-700 dark:text-blue-300" },
+    purple: { bg: "bg-purple-50 dark:bg-purple-900/20", icon: "text-purple-600 dark:text-purple-400", val: "text-purple-700 dark:text-purple-300" },
+    amber: { bg: "bg-amber-50 dark:bg-amber-900/20", icon: "text-amber-600 dark:text-amber-400", val: "text-amber-700 dark:text-amber-300" },
 };
 
 function SummaryCard({ label, value, unit, icon: Icon, color }: SummaryCardProps) {

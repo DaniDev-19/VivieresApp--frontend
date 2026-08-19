@@ -1,13 +1,13 @@
-"use client";
-
-import { useState } from "react";
-import { Eye, ImageIcon, Package, Plus, Tag } from "lucide-react";
+import { useState, useMemo } from "react";
+import { Eye, ImageIcon, Package, Plus, ShoppingCart, Tag } from "lucide-react";
 import { getImageUrl } from "@/lib/utils";
 import { Product } from "@/types";
+import { CartItem } from "@/store/salesStore";
 
 interface PosProductListProps {
     products: Product[];
     isLoading?: boolean;
+    cartItems?: CartItem[];
     onAdd: (product: Product, priceType: "normal" | "offer") => void;
     onViewDetail: (product: Product) => void;
 }
@@ -15,10 +15,19 @@ interface PosProductListProps {
 export function PosProductList({
     products,
     isLoading,
+    cartItems = [],
     onAdd,
     onViewDetail,
 }: PosProductListProps) {
     const [imageProduct, setImageProduct] = useState<Product | null>(null);
+
+    const cartMap = useMemo(() => {
+        const map = new Map<number, number>();
+        cartItems.forEach((item) => {
+            map.set(item.product_id, item.quantity);
+        });
+        return map;
+    }, [cartItems]);
 
     if (isLoading) {
         return (
@@ -58,26 +67,63 @@ export function PosProductList({
                     {products.map((product) => {
                         const hasOffer =
                             product.offer_price_usd != null && product.offer_price_usd > 0;
+                        const productId = product.id ?? 0;
+                        const cartQty = cartMap.get(productId) || 0;
+                        const isInCart = cartQty > 0;
+                        const isMaxStock = cartQty >= product.stock_quantity;
 
                         return (
                             <tr
                                 key={product.id}
-                                title={product.name}
+                                title={
+                                    isMaxStock
+                                        ? `${product.name} (Stock máximo en carrito)`
+                                        : product.name
+                                }
                                 onClick={() => onAdd(product, "normal")}
-                                className="cursor-pointer transition-colors hover:bg-indigo-50/60 dark:hover:bg-indigo-900/10"
+                                className={`group cursor-pointer transition-all duration-150 ${
+                                    isInCart
+                                        ? "bg-indigo-50/90 dark:bg-indigo-950/40 shadow-xs ring-1 ring-indigo-500/20 border-l-4 border-l-indigo-600 dark:border-l-indigo-500"
+                                        : "hover:bg-indigo-50/60 dark:hover:bg-indigo-900/10 border-l-4 border-l-transparent"
+                                }`}
                             >
                                 <td className="px-2 py-2 sm:px-3 sm:py-2.5">
                                     <div className="flex min-w-0 items-center gap-2">
-                                        <div className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-md bg-gray-100 dark:bg-gray-800 sm:flex">
-                                            <Package className="h-3.5 w-3.5 text-gray-400" />
+                                        <div className={`hidden h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors sm:flex ${
+                                            isInCart 
+                                                ? "bg-indigo-600 text-white dark:bg-indigo-500" 
+                                                : "bg-gray-100 dark:bg-gray-800 text-gray-400"
+                                        }`}>
+                                            {isInCart ? (
+                                                <ShoppingCart className="h-3.5 w-3.5" />
+                                            ) : (
+                                                <Package className="h-3.5 w-3.5" />
+                                            )}
                                         </div>
                                         <div className="min-w-0 overflow-hidden">
-                                            <p className="wrap-break-words text-xs font-medium text-gray-900 dark:text-white sm:text-sm">
+                                            <p className={`wrap-break-words text-xs font-medium sm:text-sm ${
+                                                isInCart 
+                                                    ? "font-semibold text-indigo-950 dark:text-indigo-100" 
+                                                    : "text-gray-900 dark:text-white"
+                                            }`}>
                                                 {product.name}
                                             </p>
-                                            <p className="truncate text-[14px] text-gray-400 font-mono">
-                                                {product.barcode}
-                                            </p>
+                                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                                                <p className="truncate text-[12px] text-gray-400 font-mono">
+                                                    {product.barcode}
+                                                </p>
+                                                {isInCart && (
+                                                    <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs dark:bg-indigo-500">
+                                                        <ShoppingCart className="h-2.5 w-2.5" />
+                                                        <span>{cartQty} en carrito</span>
+                                                    </span>
+                                                )}
+                                                {isMaxStock && (
+                                                    <span className="inline-flex items-center gap-1 rounded-full border border-amber-300 bg-amber-50 px-1.5 py-0.5 text-[9px] font-bold text-amber-700 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-300">
+                                                        Stock Máx. ({product.stock_quantity})
+                                                    </span>
+                                                )}
+                                            </div>
                                         </div>
                                     </div>
                                 </td>
@@ -96,8 +142,15 @@ export function PosProductList({
                                         )}
                                     </div>
                                 </td>
-                                <td className="px-1 py-2 text-center text-xs font-medium text-gray-700 dark:text-gray-300 sm:px-2">
-                                    {product.stock_quantity}
+                                <td className="px-1 py-2 text-center text-xs font-medium sm:px-2">
+                                    <span className={isMaxStock ? "font-bold text-amber-600 dark:text-amber-400" : "text-gray-700 dark:text-gray-300"}>
+                                        {product.stock_quantity}
+                                    </span>
+                                    {isInCart && (
+                                        <span className="block text-[10px] text-indigo-600 dark:text-indigo-400 font-semibold">
+                                            ({product.stock_quantity - cartQty} disp.)
+                                        </span>
+                                    )}
                                 </td>
                                 <td className="px-1 py-2 sm:px-2">
                                     <div
@@ -126,8 +179,12 @@ export function PosProductList({
                                             <button
                                                 type="button"
                                                 onClick={() => onAdd(product, "offer")}
-                                                className="cursor-pointer rounded-md bg-orange-600 p-1.5 text-white hover:bg-orange-700 transition-all"
-                                                title="Agregar en oferta"
+                                                className={`cursor-pointer rounded-md p-1.5 text-white transition-all ${
+                                                    isMaxStock
+                                                        ? "bg-orange-400 opacity-60 dark:bg-orange-700"
+                                                        : "bg-orange-600 hover:bg-orange-700"
+                                                }`}
+                                                title={isMaxStock ? "Stock máximo alcanzado" : "Agregar en oferta"}
                                             >
                                                 <Tag className="h-3.5 w-3.5" />
                                             </button>
@@ -135,8 +192,12 @@ export function PosProductList({
                                         <button
                                             type="button"
                                             onClick={() => onAdd(product, "normal")}
-                                            className="cursor-pointer rounded-md bg-indigo-600 p-1.5 text-white hover:bg-indigo-700 transition-all"
-                                            title="Agregar al carrito"
+                                            className={`cursor-pointer rounded-md p-1.5 text-white transition-all ${
+                                                isMaxStock
+                                                    ? "bg-gray-400 opacity-60 dark:bg-gray-600"
+                                                    : "bg-indigo-600 hover:bg-indigo-700"
+                                            }`}
+                                            title={isMaxStock ? "Stock máximo alcanzado" : "Agregar al carrito"}
                                         >
                                             <Plus className="h-3.5 w-3.5" />
                                         </button>

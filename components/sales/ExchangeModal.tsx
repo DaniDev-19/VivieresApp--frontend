@@ -257,15 +257,25 @@ export function ExchangeModal({ sale, onClose, onSuccess }: ExchangeModalProps) 
                         </label>
 
                         <div className="relative mb-3">
-                            <Search className="absolute left-3 top-2.5 h-4 w-4 text-gray-400" />
+                            <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                             <input
                                 type="text"
                                 aria-label="Buscar producto"
                                 placeholder="Buscar producto por nombre o código..."
                                 value={productSearch}
                                 onChange={(e) => setProductSearch(e.target.value)}
-                                className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 dark:text-white p-2.5 pl-10 text-sm outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 placeholder:text-gray-400"
+                                className="w-full rounded-xl border border-gray-300 dark:border-gray-600 bg-gray-50 dark:bg-gray-800 dark:text-white p-2.5 pl-10 pr-10 text-sm outline-none focus:border-amber-500 focus:ring-1 focus:ring-amber-500 placeholder:text-gray-400"
                             />
+                            {productSearch && (
+                                <button
+                                    type="button"
+                                    title="Limpiar campo"
+                                    className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                                    onClick={() => setProductSearch("")}
+                                >
+                                    <Trash2 className="h-4 w-4 shrink-0" />
+                                </button>
+                            )}
                         </div>
 
                         {productSearch && (

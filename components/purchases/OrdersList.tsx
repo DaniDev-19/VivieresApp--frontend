@@ -5,7 +5,7 @@ import React, { useState } from "react";
 import { useDebounce } from "@/hooks/useDebounce";
 import api from "@/lib/api";
 import { formatWhatsAppLink } from "@/lib/utils";
-import { Plus, CheckCircle, Clock, Trash2, FileText } from "lucide-react";
+import { Plus, CheckCircle, Clock, Trash2, FileText, Search } from "lucide-react";
 import jsPDF from "jspdf";
 import QRCode from "qrcode";
 import JsBarcode from "jsbarcode";
@@ -218,20 +218,33 @@ function OrderForm({ onSuccess, onCancel }: { onSuccess: () => void, onCancel: (
                             />
                         ) : (
                             <>
-                                <input
-                                    type="text"
-                                    title="Buscar producto por nombre o código"
-                                    aria-label="Buscar producto por nombre o código"
-                                    className="w-full rounded border border-gray-300 bg-white px-3 py-2 text-sm outline-none dark:bg-gray-800 dark:text-white focus:border-indigo-500 focus:ring-indigo-500/15"
-                                    placeholder="Buscar por nombre o código..."
-                                    value={productQuery}
-                                    onChange={(e) => {
-                                        setProductQuery(e.target.value);
-                                        if (selectedProd) {
-                                            setSelectedProd("");
-                                        }
-                                    }}
-                                />
+                                <div className="relative">
+                                    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400 pointer-events-none" />
+                                    <input
+                                        type="text"
+                                        title="Buscar producto por nombre o código"
+                                        aria-label="Buscar producto por nombre o código"
+                                        className="w-full rounded border border-gray-300 bg-white py-2 pl-9 pr-10 text-sm outline-none dark:bg-gray-800 dark:text-white focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500/15"
+                                        placeholder="Buscar por nombre o código..."
+                                        value={productQuery}
+                                        onChange={(e) => {
+                                            setProductQuery(e.target.value);
+                                            if (selectedProd) {
+                                                setSelectedProd("");
+                                            }
+                                        }}
+                                    />
+                                    {productQuery && (
+                                        <button
+                                            type="button"
+                                            title="Limpiar campo"
+                                            className="absolute right-3 top-1/2 -translate-y-1/2 rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors"
+                                            onClick={() => { setProductQuery(""); setSelectedProd(""); }}
+                                        >
+                                            <Trash2 className="h-4 w-4 shrink-0" />
+                                        </button>
+                                    )}
+                                </div>
                                 <div className="mt-2 grid grid-cols-1 gap-2 md:grid-cols-3">
                                     <div className="w-full">
                                         <Select

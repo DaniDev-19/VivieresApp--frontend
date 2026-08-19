@@ -14,7 +14,8 @@ import {
     FileSpreadsheet,
     Activity,
     Sliders,
-    Percent
+    Percent,
+    Globe
 } from "lucide-react";
 import { getImageUrl } from "@/lib/utils";
 
@@ -25,6 +26,7 @@ import { ProductDetailModal } from "@/components/inventory/ProductDetailModal";
 import { CategoryManager } from "@/components/inventory/CategoryManager";
 import { ImportProductsModal } from "@/app/inventory/components/ImportProductsModal";
 import { BulkPriceUpdateModal } from "@/components/inventory/BulkPriceUpdateModal";
+import { BulkWebSettingsModal } from "@/components/inventory/BulkWebSettingsModal";
 import { CategoryFilterSelect } from "@/components/ui/CategoryFilterSelect";
 import {
     Select,
@@ -67,7 +69,34 @@ export default function InventoryPage() {
     const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
     const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
     const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
+    const [isBulkWebModalOpen, setIsBulkWebModalOpen] = useState(false);
     const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
+
+    const togglePublicMutation = useMutation({
+        mutationFn: async ({ id, is_public }: { id: number; is_public: boolean }) => {
+            await api.put(`/products/${id}`, { is_public });
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["products"] });
+            toast.success("Visibilidad web actualizada");
+        },
+        onError: () => {
+            toast.error("Error al actualizar visibilidad");
+        },
+    });
+
+    const toggleIvaWebMutation = useMutation({
+        mutationFn: async ({ id, apply_iva_web }: { id: number; apply_iva_web: boolean }) => {
+            await api.put(`/products/${id}`, { apply_iva_web });
+        },
+        onSuccess: () => {
+            queryClient.invalidateQueries({ queryKey: ["products"] });
+            toast.success("Estado IVA Web actualizado");
+        },
+        onError: () => {
+            toast.error("Error al actualizar IVA Web");
+        },
+    });
 
     const toggleSelectAll = () => {
         if (!products) return;
@@ -229,6 +258,14 @@ export default function InventoryPage() {
                         <Percent className="mr-2 h-4 w-4" />
                         Ajuste Precios (%) {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}
                     </button>
+                    <button
+                        onClick={() => setIsBulkWebModalOpen(true)}
+                        title="Ajustar visibilidad web e IVA web masivamente"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                    >
+                        <Globe className="mr-2 h-4 w-4" />
+                        Config. Web {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}
+                    </button>
                     <Link
                         href="/inventory/movements"
                         title="Ver historial de movimientos y Kardex"
@@ -275,6 +312,16 @@ export default function InventoryPage() {
                         onChange={handleSearch}
                         className="min-w-0 flex-1 bg-transparent text-sm font-medium outline-none placeholder:text-gray-400 dark:text-white sm:text-base"
                     />
+                    {search && (
+                        <button
+                            type="button"
+                            title="Limpiar campo"
+                            className="rounded cursor-pointer text-red-500 hover:text-red-600 dark:text-indigo-400 dark:hover:text-indigo-300 transition-colors p-0.5"
+                            onClick={() => { setSearch(""); setPage(1); }}
+                        >
+                            <Trash2 className="h-4 w-4 shrink-0" />
+                        </button>
+                    )}
                 </div>
                 {providers && providers.length > 0 && (
                     <div className="w-full sm:w-44 md:w-48 shrink-0 py-2">
@@ -396,9 +443,30 @@ export default function InventoryPage() {
                                             </div>
                                         </td>
                                         <td className="px-6 py-4">
-                                            <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium ${product.is_public ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" : "bg-gray-100 text-gray-800 dark:bg-gray-800 dark:text-gray-400"}`}>
-                                                {product.is_public ? "Público" : "Privado"}
-                                            </span>
+                                            <div className="flex flex-col gap-1 items-start">
+                                                <button
+                                                    type="button"
+                                                    onClick={() => togglePublicMutation.mutate({ id: product.id!, is_public: !product.is_public })}
+                                                    title="Haz clic para cambiar visibilidad web (Público/Privado)"
+                                                    className={`cursor-pointer inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-transform hover:scale-105 ${product.is_public
+                                                            ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
+                                                            : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400"
+                                                        }`}
+                                                >
+                                                    {product.is_public ? "Público" : "Privado"}
+                                                </button>
+                                                <button
+                                                    type="button"
+                                                    onClick={() => toggleIvaWebMutation.mutate({ id: product.id!, apply_iva_web: !(product.apply_iva_web ?? true) })}
+                                                    title="Haz clic para cambiar IVA Web (Aplica/Exento)"
+                                                    className={`cursor-pointer inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium transition-transform hover:scale-105 ${product.apply_iva_web ?? true
+                                                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300"
+                                                            : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+                                                        }`}
+                                                >
+                                                    {product.apply_iva_web ?? true ? "IVA Web" : "Exento Web"}
+                                                </button>
+                                            </div>
                                         </td>
                                         <td className="px-6 py-4 text-right">
                                             <div className="flex justify-end gap-2">
@@ -488,6 +556,14 @@ export default function InventoryPage() {
             <BulkPriceUpdateModal
                 isOpen={isBulkPriceModalOpen}
                 onClose={() => setIsBulkPriceModalOpen(false)}
+                categories={categories}
+                selectedProductIds={selectedProductIds}
+                onSuccess={() => setSelectedProductIds([])}
+            />
+
+            <BulkWebSettingsModal
+                isOpen={isBulkWebModalOpen}
+                onClose={() => setIsBulkWebModalOpen(false)}
                 categories={categories}
                 selectedProductIds={selectedProductIds}
                 onSuccess={() => setSelectedProductIds([])}

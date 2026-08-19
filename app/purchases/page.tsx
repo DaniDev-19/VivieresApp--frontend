@@ -72,7 +72,7 @@ export default function PurchasesPage() {
             </div>
 
             {/* Content Area */}
-            <div className="min-h-[400px]">
+            <div className="min-h-100">
                 <AnimatePresence mode="wait">
                     {activeTab === "orders" ? (
                         <motion.div

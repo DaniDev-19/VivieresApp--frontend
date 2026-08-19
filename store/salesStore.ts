@@ -12,6 +12,7 @@ export interface CartItem {
     offer_price_usd?: number | null;
     priceType: PriceType;
     quantity: number;
+    stock_quantity?: number;
     tax_rate: number;
     profit_margin: number;
     priceBasis?: 'USD' | 'BCV' | 'USDT' | 'COP';
@@ -23,6 +24,20 @@ export interface ExchangeRates {
     COP: number;
 }
 
+export interface AddToCartResult {
+    success: boolean;
+    quantity: number;
+    maxStock?: number;
+    reason?: 'max_stock_reached' | 'out_of_stock';
+}
+
+export interface UpdateQuantityResult {
+    success: boolean;
+    quantity: number;
+    maxStock?: number;
+    reason?: 'max_stock_reached' | 'not_found';
+}
+
 interface SalesState {
     cart: CartItem[];
     rates: ExchangeRates;
@@ -30,9 +45,9 @@ interface SalesState {
     deliveryUSD: number;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    addToCart: (product: any, priceType?: PriceType) => void;
+    addToCart: (product: any, priceType?: PriceType) => AddToCartResult;
     removeFromCart: (productId: number) => void;
-    updateQuantity: (productId: number, quantity: number) => void;
+    updateQuantity: (productId: number, quantity: number, maxStock?: number) => UpdateQuantityResult;
     updateItemBasis: (productId: number, basis: CartItem['priceBasis']) => void;
     updateItemPriceType: (productId: number, priceType: PriceType) => void;
     clearCart: () => void;
@@ -58,6 +73,18 @@ export const useSalesStore = create<SalesState>()(
 
             addToCart: (product, priceType = 'normal') => {
                 const { cart, displayCurrency } = get();
+                const maxStock = Number(product.stock_quantity ?? 0);
+                const existing = cart.find((item) => item.product_id === product.id);
+                const currentQty = existing ? existing.quantity : 0;
+
+                if (maxStock <= 0) {
+                    return { success: false, quantity: 0, maxStock: 0, reason: 'out_of_stock' };
+                }
+
+                if (currentQty + 1 > maxStock) {
+                    return { success: false, quantity: currentQty, maxStock, reason: 'max_stock_reached' };
+                }
+
                 const resolvedType: PriceType =
                     priceType === 'offer' && product.offer_price_usd != null && product.offer_price_usd > 0
                         ? 'offer'
@@ -66,15 +93,16 @@ export const useSalesStore = create<SalesState>()(
                     resolvedType === 'offer'
                         ? Number(product.offer_price_usd)
                         : Number(product.price_usd);
-                const existing = cart.find((item) => item.product_id === product.id);
 
                 if (existing) {
+                    const newQty = existing.quantity + 1;
                     set({
                         cart: cart.map((item) =>
                             item.product_id === product.id
                                 ? {
                                     ...item,
-                                    quantity: item.quantity + 1,
+                                    quantity: newQty,
+                                    stock_quantity: maxStock,
                                     priceType: resolvedType,
                                     price: unitPrice,
                                     offer_price_usd: product.offer_price_usd ?? null,
@@ -83,6 +111,7 @@ export const useSalesStore = create<SalesState>()(
                                 : item
                         ),
                     });
+                    return { success: true, quantity: newQty, maxStock };
                 } else {
                     set({
                         cart: [
@@ -96,12 +125,14 @@ export const useSalesStore = create<SalesState>()(
                                 offer_price_usd: product.offer_price_usd ?? null,
                                 priceType: resolvedType,
                                 quantity: 1,
+                                stock_quantity: maxStock,
                                 tax_rate: product.tax_rate ?? 0,
                                 profit_margin: product.profit_margin,
-                                priceBasis: displayCurrency === 'USD' ? 'USD' : displayCurrency as any
+                                priceBasis: displayCurrency === 'USD' ? 'USD' : (displayCurrency as any),
                             },
                         ],
                     });
+                    return { success: true, quantity: 1, maxStock };
                 }
             },
 
@@ -109,16 +140,32 @@ export const useSalesStore = create<SalesState>()(
                 set({ cart: get().cart.filter((item) => item.product_id !== productId) });
             },
 
-            updateQuantity: (productId, quantity) => {
+            updateQuantity: (productId, quantity, maxStock) => {
+                const { cart } = get();
+                const item = cart.find((i) => i.product_id === productId);
+                if (!item) return { success: false, quantity: 0, reason: 'not_found' };
+
                 if (quantity <= 0) {
                     get().removeFromCart(productId);
-                    return;
+                    return { success: true, quantity: 0 };
                 }
+
+                const limit = maxStock ?? item.stock_quantity ?? Infinity;
+                if (quantity > limit) {
+                    set({
+                        cart: cart.map((i) =>
+                            i.product_id === productId ? { ...i, quantity: limit } : i
+                        ),
+                    });
+                    return { success: false, quantity: limit, maxStock: limit, reason: 'max_stock_reached' };
+                }
+
                 set({
-                    cart: get().cart.map((item) =>
-                        item.product_id === productId ? { ...item, quantity } : item
+                    cart: cart.map((i) =>
+                        i.product_id === productId ? { ...i, quantity } : i
                     ),
                 });
+                return { success: true, quantity };
             },
 
             updateItemBasis: (productId, basis) => {
