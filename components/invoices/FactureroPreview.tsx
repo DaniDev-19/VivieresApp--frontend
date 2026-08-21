@@ -11,8 +11,6 @@ interface FactureroPreviewProps {
 export function FactureroPreview({ config }: FactureroPreviewProps) {
     const isA4 = config.paperFormat === 'a4';
     // Aspect ratios: Carta ~ 1 : 1.294 (215.9 x 279.4), A4 ~ 1 : 1.414 (210 x 297)
-    const aspectRatioClass = isA4 ? "aspect-[210/297]" : "aspect-[215.9/279.4]";
-
     // Totals calculations
     const subtotalUsd = config.items.reduce((acc, item) => acc + (item.quantity * item.unitPriceUsd), 0);
     const taxUsd = subtotalUsd * ((config.taxRatePercent || 0) / 100);
@@ -24,9 +22,9 @@ export function FactureroPreview({ config }: FactureroPreviewProps) {
 
     return (
         <div className="w-full flex justify-center py-4 px-2 select-none">
-            {/* Paper Sheet Container */}
+            {/* Paper Sheet Container — no fixed aspect ratio so it grows with content */}
             <div
-                className={`relative w-full max-w-[21.5cm] ${aspectRatioClass} bg-white text-gray-900 shadow-2xl rounded-sm border border-gray-200 p-8 flex flex-col justify-between overflow-hidden transition-all duration-300`}
+                className={`relative w-full max-w-[21.5cm] bg-white text-gray-900 shadow-2xl rounded-sm border border-gray-200 p-8 flex flex-col justify-between transition-all duration-300`}
                 style={{
                     fontFamily: 'Inter, system-ui, sans-serif'
                 }}

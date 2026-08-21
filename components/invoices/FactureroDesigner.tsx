@@ -175,15 +175,17 @@ export function FactureroDesigner({ initialSaleData, bcvRate = 1 }: FactureroDes
                 </div>
 
                 {/* Right Column: Live Paper Preview */}
-                <div className="lg:col-span-7 w-full flex flex-col items-center">
+                <div className="lg:col-span-7 w-full flex flex-col items-center lg:sticky lg:top-6">
                     <div className="w-full bg-slate-200/60 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-300/60 dark:border-slate-800/60 flex flex-col items-center">
-                        <div className="w-full flex justify-between items-center mb-2 px-2 text-xs text-slate-500 font-bold uppercase tracking-wider">
+                        <div className="w-full flex justify-between items-center mb-2 px-2 text-xs text-slate-500 font-bold uppercase tracking-wider flex-shrink-0">
                             <span>Previsualización en Vivo</span>
                             <span>{config.paperFormat === 'a4' ? '210 x 297 mm' : '215.9 x 279.4 mm'}</span>
                         </div>
 
-                        {/* Interactive WYSIWYG Preview component */}
-                        <FactureroPreview config={config} />
+                        {/* Interactive WYSIWYG Preview component — scrollable container */}
+                        <div className="w-full overflow-y-auto max-h-[80vh] rounded-lg">
+                            <FactureroPreview config={config} />
+                        </div>
                     </div>
                 </div>
             </div>
