@@ -1,11 +1,27 @@
 "use client";
 
+import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import api from "@/lib/api";
-import { Download, QrCode, Percent, Users, Loader2 } from "lucide-react";
+import { Download, QrCode, Percent, Users, Loader2, Printer, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
+import { toast } from "sonner";
 
 export default function SettingsPage() {
+    const [printerWidth, setPrinterWidth] = useState<"80mm" | "58mm">("80mm");
+
+    useEffect(() => {
+        const savedWidth = localStorage.getItem("printer_paper_width") as "80mm" | "58mm";
+        if (savedWidth === "58mm" || savedWidth === "80mm") {
+            setPrinterWidth(savedWidth);
+        }
+    }, []);
+
+    const handlePrinterWidthChange = (width: "80mm" | "58mm") => {
+        setPrinterWidth(width);
+        localStorage.setItem("printer_paper_width", width);
+        toast.success(`Formato de ticket guardado: ${width === "80mm" ? "80mm (Estándar)" : "58mm (Mini)"}`);
+    };
 
     const downloadQrMutation = useMutation({
         mutationFn: async () => {
@@ -49,6 +65,89 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-6">
+                {/* Printer Configuration Section */}
+                <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                    <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">
+                        <div>
+                            <h3 className="text-lg font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+                                <Printer className="h-5 w-5 text-indigo-600" />
+                                Formato de Impresora Térmica
+                            </h3>
+                            <p className="text-sm text-gray-500 mt-0.5">
+                                Selecciona el tamaño del papel que utiliza tu impresora de tickets para ajustar automáticamente el diseño.
+                            </p>
+                        </div>
+                    </div>
+
+                    <div className="grid gap-4 md:grid-cols-2">
+                        {/* 80mm Option */}
+                        <div
+                            onClick={() => handlePrinterWidthChange("80mm")}
+                            className={`cursor-pointer rounded-2xl p-5 border-2 transition-all flex flex-col justify-between ${
+                                printerWidth === "80mm"
+                                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/30 dark:border-indigo-500 shadow-sm"
+                                    : "border-gray-200 bg-gray-50/50 hover:border-gray-300 dark:border-gray-800 dark:bg-gray-800/40"
+                            }`}
+                        >
+                            <div className="flex items-start justify-between">
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-bold text-base text-gray-900 dark:text-white">Impresora 80 mm</span>
+                                        <span className="px-2 py-0.5 text-[10px] font-extrabold uppercase rounded bg-indigo-100 text-indigo-700 dark:bg-indigo-900/50 dark:text-indigo-300">
+                                            Recomendado
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+                                        Para impresoras térmicas de mostrador estándar (VTRD, POS-80, Epson, Xprinter 80mm). Ancho útil optimizado a 70mm.
+                                    </p>
+                                </div>
+                                {printerWidth === "80mm" && (
+                                    <CheckCircle2 className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5" />
+                                )}
+                            </div>
+                            <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700/50 flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
+                                <span>Ancho real: <strong>70 mm</strong></span>
+                                <span className="font-medium text-indigo-600 dark:text-indigo-400">
+                                    {printerWidth === "80mm" ? "✓ Activo" : "Seleccionar"}
+                                </span>
+                            </div>
+                        </div>
+
+                        {/* 58mm Option */}
+                        <div
+                            onClick={() => handlePrinterWidthChange("58mm")}
+                            className={`cursor-pointer rounded-2xl p-5 border-2 transition-all flex flex-col justify-between ${
+                                printerWidth === "58mm"
+                                    ? "border-indigo-600 bg-indigo-50/50 dark:bg-indigo-950/30 dark:border-indigo-500 shadow-sm"
+                                    : "border-gray-200 bg-gray-50/50 hover:border-gray-300 dark:border-gray-800 dark:bg-gray-800/40"
+                            }`}
+                        >
+                            <div className="flex items-start justify-between">
+                                <div>
+                                    <div className="flex items-center gap-2">
+                                        <span className="font-bold text-base text-gray-900 dark:text-white">Impresora 58 mm</span>
+                                        <span className="px-2 py-0.5 text-[10px] font-bold uppercase rounded bg-gray-200 text-gray-700 dark:bg-gray-700 dark:text-gray-300">
+                                            Mini / Portátil
+                                        </span>
+                                    </div>
+                                    <p className="text-xs text-gray-500 mt-1.5 leading-relaxed">
+                                        Para impresoras compactas de 58 mm o portátiles Bluetooth. Ajusta fuentes, columnas y códigos al ancho mini (48–56mm).
+                                    </p>
+                                </div>
+                                {printerWidth === "58mm" && (
+                                    <CheckCircle2 className="h-5 w-5 text-indigo-600 shrink-0 mt-0.5" />
+                                )}
+                            </div>
+                            <div className="mt-4 pt-3 border-t border-gray-200 dark:border-gray-700/50 flex items-center justify-between text-xs text-gray-600 dark:text-gray-400">
+                                <span>Ancho real: <strong>58 mm</strong></span>
+                                <span className="font-medium text-indigo-600 dark:text-indigo-400">
+                                    {printerWidth === "58mm" ? "✓ Activo" : "Seleccionar"}
+                                </span>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
                 {/* Tools Section */}
                 <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                     <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-6 flex items-center gap-2">

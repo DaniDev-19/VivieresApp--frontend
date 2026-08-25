@@ -59,7 +59,9 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
     };
 
     const buildPDFDoc = (targetHeight?: number): { doc: jsPDF; finalY: number } => {
-        const pageWidth = 80;
+        const savedPaperWidth = (typeof window !== "undefined" ? localStorage.getItem("printer_paper_width") : "80mm") || "80mm";
+        const is58mm = savedPaperWidth === "58mm";
+        const pageWidth = is58mm ? 58 : 70;
         const pageHeight = targetHeight || 1000;
         const doc = new jsPDF({
             orientation: "portrait",
@@ -67,15 +69,16 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
             format: [pageWidth, pageHeight]
         });
 
-        let y = 8;
-        const MARGIN = 4;
+        let y = 3;
+        const MARGIN = 1;
         const USABLE_W = pageWidth - MARGIN * 2;
+        const LINE_HEIGHT_RATIO = 1.18;
 
-        const centerText = (text: string, yPos: number, size = 10, bold = false): number => {
+        const centerText = (text: string, yPos: number, size = 8, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
             const lines: string[] = doc.splitTextToSize(text, USABLE_W);
-            const lineH = size * 0.352778 * 1.3;
+            const lineH = size * 0.352778 * LINE_HEIGHT_RATIO;
             lines.forEach((line: string, i: number) => {
                 const lw = doc.getStringUnitWidth(line) * size / doc.internal.scaleFactor;
                 const x = (pageWidth - lw) / 2;
@@ -84,32 +87,32 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
             return lines.length * lineH;
         };
 
-        const leftText = (text: string, yPos: number, size = 9, bold = false): number => {
+        const leftText = (text: string, yPos: number, size = 7.5, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
             const lines: string[] = doc.splitTextToSize(text, USABLE_W);
-            const lineH = size * 0.352778 * 1.3;
+            const lineH = size * 0.352778 * LINE_HEIGHT_RATIO;
             lines.forEach((line: string, i: number) => {
                 doc.text(line, MARGIN, yPos + i * lineH);
             });
             return lines.length * lineH;
         };
 
-        const rightText = (text: string, yPos: number, size = 9, bold = false) => {
+        const rightText = (text: string, yPos: number, size = 7.5, bold = false) => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
             const textWidth = doc.getStringUnitWidth(text) * size / doc.internal.scaleFactor;
             doc.text(text, pageWidth - MARGIN - textWidth, yPos);
         };
 
-        const rowText = (left: string, right: string, yPos: number, size = 9, bold = false): number => {
+        const rowText = (left: string, right: string, yPos: number, size = 7.5, bold = false): number => {
             doc.setFont("courier", bold ? "bold" : "normal");
             doc.setFontSize(size);
             const rightWidth = doc.getStringUnitWidth(right) * size / doc.internal.scaleFactor;
             const rightX = pageWidth - MARGIN - rightWidth;
-            const leftMaxW = rightX - MARGIN - 2;
+            const leftMaxW = Math.max(rightX - MARGIN - 1.5, 18);
             const lines: string[] = doc.splitTextToSize(left, leftMaxW);
-            const lineH = size * 0.352778 * 1.3;
+            const lineH = size * 0.352778 * LINE_HEIGHT_RATIO;
             lines.forEach((line: string, i: number) => {
                 doc.text(line, MARGIN, yPos + i * lineH);
             });
@@ -122,136 +125,152 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
             doc.addImage(imgData, 'PNG', x, yPos, width, height);
         };
 
+        const drawDashedDivider = (yPos: number) => {
+            (doc as any).setLineDash([0.8, 0.8], 0);
+            doc.setLineWidth(0.2);
+            doc.line(MARGIN, yPos, pageWidth - MARGIN, yPos);
+        };
+
         const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP";
-        centerText(businessName.toUpperCase(), y, 14, true); y += 6;
-        centerText("CAMBIO", y, 12, true); y += 6;
-        centerText(process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\"", y, 8); y += 5;
+        const hTitle = centerText(businessName.toUpperCase(), y, is58mm ? 7.5 : 8, true);
+        y += hTitle + 1;
+        centerText("CAMBIO", y, is58mm ? 8 : 9, true); y += 3.5;
+        const hDesc = centerText(process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\"", y, is58mm ? 5 : 5.5);
+        y += hDesc + 1.1;
 
-        (doc as any).setLineDash([1, 1], 0);
-        doc.line(4, y, 76, y); y += 4;
+        drawDashedDivider(y);
+        y += 2.5;
 
-        centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, 9, true); y += 4;
-        centerText(`REF: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, 9, true); y += 5;
-        doc.line(4, y, 76, y); y += 5;
+        centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
+        centerText(`REF: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, is58mm ? 7 : 7.5, true); y += 3.5;
+        drawDashedDivider(y);
+        y += 3;
 
-        leftText(`CAMBIO: #${exchangeData.id.toString().padStart(6, '0')}`, y, 9, true); y += 5;
-        leftText(`VENTA ORIGINAL: #${exchangeData.sale_id.toString().padStart(6, '0')}`, y, 8, true); y += 4;
-        leftText(`FECHA: ${new Date(exchangeData.created_at).toLocaleString('es-VE')}`, y, 8); y += 6;
+        const dateFormatted = `${new Date(exchangeData.created_at).toLocaleDateString('es-VE')} ${new Date(exchangeData.created_at).toLocaleTimeString('es-VE')}`;
+        rowText(`CAMBIO: #${exchangeData.id.toString().padStart(6, '0')}`, dateFormatted, y, is58mm ? 7 : 7.5, true); y += 3.5;
+        leftText(`VENTA ORIGINAL: #${exchangeData.sale_id.toString().padStart(6, '0')}`, y, 7, true); y += 3;
 
         if (exchangeData.reason) {
-            leftText(`MOTIVO: ${exchangeData.reason}`, y, 8); y += 5;
+            leftText(`MOTIVO: ${exchangeData.reason}`, y, 7); y += 3;
         }
 
-        doc.line(4, y, 76, y); y += 5;
+        drawDashedDivider(y);
+        y += 3;
 
         // Items Out
-        centerText("DEVUELTOS POR CLIENTE", y, 8, true); y += 5;
+        centerText("DEVUELTOS POR CLIENTE", y, 7, true); y += 3.2;
         doc.setFont("courier", "bold");
-        doc.setFontSize(8);
-        doc.text("PRODUCTO", 4, y);
-        doc.text("CNT", 46, y);
-        doc.text("SUBTOTAL", 62, y);
-        y += 2;
-        doc.line(4, y, 76, y); y += 4;
+        doc.setFontSize(7);
+        doc.text("PRODUCTO", MARGIN, y);
+        doc.text("CNT", is58mm ? 33 : 42, y);
+        const subH1 = "SUBTOTAL";
+        const subH1W = doc.getStringUnitWidth(subH1) * 7 / doc.internal.scaleFactor;
+        doc.text(subH1, pageWidth - MARGIN - subH1W, y);
+        y += 1.5;
+        drawDashedDivider(y);
+        y += 3;
 
         exchangeData.items_out.forEach((item) => {
             doc.setFont("courier", "normal");
-            doc.setFontSize(9);
-            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, 38);
-            doc.text(splitName, 4, y);
-            doc.text(item.quantity.toString(), 48, y);
+            doc.setFontSize(7.5);
+            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, is58mm ? 29 : 38);
+            doc.text(splitName, MARGIN, y);
+            doc.text(item.quantity.toString(), is58mm ? 35 : 44, y);
             const priceStr = `$${item.subtotal_usd.toFixed(2)}`;
-            const priceWidth = doc.getStringUnitWidth(priceStr) * 9 / doc.internal.scaleFactor;
-            doc.text(priceStr, 76 - priceWidth, y);
-            let lineHeight = splitName.length * 3.5;
-            if (lineHeight < 4) lineHeight = 4;
+            const priceWidth = doc.getStringUnitWidth(priceStr) * 7.5 / doc.internal.scaleFactor;
+            doc.text(priceStr, pageWidth - MARGIN - priceWidth, y);
+            let lineHeight = splitName.length * (7.5 * 0.352778 * 1.15);
+            if (lineHeight < 3.2) lineHeight = 3.2;
             const bsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}`;
-            const bsWidth = doc.getStringUnitWidth(bsStr) * 7 / doc.internal.scaleFactor;
-            doc.setFontSize(7);
-            doc.text(bsStr, 76 - bsWidth, y + 3);
-            y += lineHeight + 3;
+            const bsWidth = doc.getStringUnitWidth(bsStr) * 6.5 / doc.internal.scaleFactor;
+            doc.setFontSize(6.5);
+            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y + lineHeight);
+            y += lineHeight + 2.5;
         });
 
+        drawDashedDivider(y);
         y += 3;
-        doc.line(4, y, 76, y); y += 5;
 
         // Items In
-        centerText("ENTREGADOS AL CLIENTE", y, 8, true); y += 5;
+        centerText("ENTREGADOS AL CLIENTE", y, 7, true); y += 3.2;
         doc.setFont("courier", "bold");
-        doc.setFontSize(8);
-        doc.text("PRODUCTO", 4, y);
-        doc.text("CNT", 46, y);
-        doc.text("SUBTOTAL", 62, y);
-        y += 2;
-        doc.line(4, y, 76, y); y += 4;
+        doc.setFontSize(7);
+        doc.text("PRODUCTO", MARGIN, y);
+        doc.text("CNT", is58mm ? 33 : 42, y);
+        const subH2 = "SUBTOTAL";
+        const subH2W = doc.getStringUnitWidth(subH2) * 7 / doc.internal.scaleFactor;
+        doc.text(subH2, pageWidth - MARGIN - subH2W, y);
+        y += 1.5;
+        drawDashedDivider(y);
+        y += 3;
 
         exchangeData.items_in.forEach((item) => {
             doc.setFont("courier", "normal");
-            doc.setFontSize(9);
-            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, 38);
-            doc.text(splitName, 4, y);
-            doc.text(item.quantity.toString(), 48, y);
+            doc.setFontSize(7.5);
+            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, is58mm ? 29 : 38);
+            doc.text(splitName, MARGIN, y);
+            doc.text(item.quantity.toString(), is58mm ? 35 : 44, y);
             const priceStr = `$${item.subtotal_usd.toFixed(2)}`;
-            const priceWidth = doc.getStringUnitWidth(priceStr) * 9 / doc.internal.scaleFactor;
-            doc.text(priceStr, 76 - priceWidth, y);
-            let lineHeight = splitName.length * 3.5;
-            if (lineHeight < 4) lineHeight = 4;
+            const priceWidth = doc.getStringUnitWidth(priceStr) * 7.5 / doc.internal.scaleFactor;
+            doc.text(priceStr, pageWidth - MARGIN - priceWidth, y);
+            let lineHeight = splitName.length * (7.5 * 0.352778 * 1.15);
+            if (lineHeight < 3.2) lineHeight = 3.2;
             const bsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}`;
-            const bsWidth = doc.getStringUnitWidth(bsStr) * 7 / doc.internal.scaleFactor;
-            doc.setFontSize(7);
-            doc.text(bsStr, 76 - bsWidth, y + 3);
-            y += lineHeight + 3;
+            const bsWidth = doc.getStringUnitWidth(bsStr) * 6.5 / doc.internal.scaleFactor;
+            doc.setFontSize(6.5);
+            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y + lineHeight);
+            y += lineHeight + 2.5;
         });
 
-        y += 1;
-        doc.line(4, y, 76, y); y += 5;
+        drawDashedDivider(y);
+        y += 3;
 
-        doc.setFontSize(12);
-        const diffLabel = exchangeData.total_difference_usd >= 0 ? "DIFERENCIA A FAVOR:" : "DIFERENCIA A PAGAR:";
-        rowText(diffLabel, `$${Math.abs(exchangeData.total_difference_usd).toFixed(2)}`, y, 11, true); y += 5;
+        const diffLabel = exchangeData.total_difference_usd >= 0 ? "DIF. A FAVOR:" : "DIF. A PAGAR:";
+        rowText(diffLabel, `$${Math.abs(exchangeData.total_difference_usd).toFixed(2)}`, y, 8.5, true); y += 3.8;
 
         const diffBsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(Math.abs(exchangeData.total_difference_usd) * effectiveRate)}`;
-        rightText(diffBsStr, y, 9, true); y += 6;
+        rightText(diffBsStr, y, 7.5, true); y += 4.5;
 
         if (exchangeData.payment_method && exchangeData.total_difference_usd > 0) {
-            leftText("PAGADO CON:", y, 8, true); y += 4;
-            leftText(exchangeData.payment_method.replace('_', ' ').toUpperCase(), y, 8); y += 5;
+            leftText("PAGADO CON:", y, 7, true); y += 3;
+            leftText(exchangeData.payment_method.replace('_', ' ').toUpperCase(), y, 7); y += 3.5;
         }
-
-        y += 2;
 
         try {
             const barcodeCanvas = document.querySelector('#exchange-ticket-barcode canvas') as HTMLCanvasElement;
             if (barcodeCanvas) {
                 const barcodeImg = barcodeCanvas.toDataURL('image/png');
-                y += 2;
-                centerImage(barcodeImg, y, 40, 15);
-                y += 18;
+                const bWidth = is58mm ? 26 : 32;
+                const bHeight = is58mm ? 7 : 8;
+                centerImage(barcodeImg, y, bWidth, bHeight);
+                y += bHeight - 1.5;
             }
 
             const qrCanvas = document.querySelector('#exchange-ticket-qr canvas') as HTMLCanvasElement;
             if (qrCanvas) {
                 const qrImg = qrCanvas.toDataURL('image/png');
-                y += 2;
-                centerImage(qrImg, y, 40, 40);
-                y += 42;
-                centerText("Escanea para verificar", y, 7); y += 5;
+                y += 1;
+                const qrSize = is58mm ? 14 : 16;
+                centerImage(qrImg, y, qrSize, qrSize);
+                y += qrSize + 2.5;
+                centerText("Escanea para verificar", y, 6); y += 3;
             }
         } catch (e) {
             console.error("Error capturing canvas for PDF:", e);
         }
 
-        y += 2;
-        centerText("¡GRACIAS POR SU PREFERENCIA!", y, 9, true); y += 5;
+        drawDashedDivider(y);
+        y += 2.5;
+        centerText("¡GRACIAS POR SU PREFERENCIA!", y, 7.5, true); y += 3.5;
         doc.setFont("courier", "italic");
-        centerText("Powered by ViveresApp", y, 6); y += 4;
+        centerText("Powered by ViveresApp", y, is58mm ? 5.5 : 6.5); y += 2.5;
 
         return { doc, finalY: y };
     };
 
     const getExactPDFDoc = (): jsPDF => {
         const { finalY } = buildPDFDoc(1000);
-        const exactHeight = Math.ceil(finalY + 12);
+        const exactHeight = Math.ceil(finalY + 6);
         const { doc } = buildPDFDoc(exactHeight);
         return doc;
     };
@@ -271,147 +290,149 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
 
     return (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-sm">
-            <div className="relative w-full max-w-sm rounded-2xl bg-white p-6 shadow-2xl max-h-[90vh] flex flex-col">
-                <div className="absolute -top-12 right-0 flex gap-2">
-                    <button
-                        onClick={handleSendEmailClick}
-                        disabled={isSendingEmail}
-                        className="flex items-center gap-2 rounded-full bg-emerald-600 px-4 py-2 text-sm font-bold text-white hover:bg-emerald-700 shadow-lg transition-colors disabled:opacity-50"
-                        title="Enviar recibo de cambio por correo"
-                    >
-                        <Mail className="h-4 w-4" />
-                        Enviar Correo
-                    </button>
-                    <button
-                        onClick={handlePreviewPDF}
-                        className="flex items-center gap-2 rounded-full bg-violet-600 px-4 py-2 text-sm font-bold text-white hover:bg-violet-700 shadow-lg transition-colors"
-                        title="Previsualizar PDF en nueva pestaña"
-                    >
-                        <Eye className="h-4 w-4" />
-                        Vista Previa
-                    </button>
-                    <button
-                        onClick={handleDownloadPDF}
-                        className="flex items-center gap-2 rounded-full bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700 shadow-lg transition-colors"
-                    >
-                        <Download className="h-4 w-4" />
-                        Descargar PDF
-                    </button>
+            <div className="relative w-full max-w-xs rounded-2xl bg-white shadow-2xl max-h-[90vh] flex flex-col overflow-hidden">
+                <div className="flex flex-wrap items-center justify-between gap-1.5 bg-gray-50 border-b border-gray-100 px-3 py-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                        <button
+                            onClick={handleSendEmailClick}
+                            disabled={isSendingEmail}
+                            className="flex items-center gap-1 rounded-full bg-emerald-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-emerald-700 shadow transition-colors disabled:opacity-50"
+                            title="Enviar recibo de cambio por correo"
+                        >
+                            <Mail className="h-3 w-3" />
+                            Correo
+                        </button>
+                        <button
+                            onClick={handlePreviewPDF}
+                            className="flex items-center gap-1 rounded-full bg-violet-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-violet-700 shadow transition-colors"
+                            title="Previsualizar PDF en nueva pestaña para imprimir"
+                        >
+                            <Eye className="h-3 w-3" />
+                            Imprimir / Ver
+                        </button>
+                        <button
+                            onClick={handleDownloadPDF}
+                            className="flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-indigo-700 shadow transition-colors"
+                        >
+                            <Download className="h-3 w-3" />
+                            PDF
+                        </button>
+                    </div>
                     <button
                         onClick={onClose}
-                        className="rounded-full bg-gray-800 p-2 text-white hover:bg-gray-700 shadow-lg transition-colors"
+                        className="ml-auto rounded-full bg-gray-200 p-1 text-gray-700 hover:bg-gray-300 transition-colors"
                     >
-                        <X className="h-5 w-5" />
+                        <X className="h-3.5 w-3.5" />
                     </button>
                 </div>
 
-                <div className="overflow-y-auto pr-1 flex-1 min-h-0 custom-scrollbar">
-                    <div className="ticket-body flex flex-col items-center text-center font-mono text-[11px] text-black leading-tight">
-                        <div className="mb-2 w-full">
-                            <h2 className="text-xl font-bold uppercase tracking-widest mb-1">{process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
-                            <h3 className="text-lg font-bold uppercase text-amber-600 mb-1">CAMBIO</h3>
-                            <p className="text-[10px] text-gray-500 italic mb-2">{process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\""}</p>
-                            <div className="border-y border-dashed border-gray-400 py-1 uppercase font-bold text-[9px]">
+                <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar px-4 py-3 bg-neutral-50/50">
+                    <div className="ticket-body mx-auto max-w-65 flex flex-col items-center text-center font-mono text-[10px] text-black leading-tight bg-white p-3 border border-gray-200 rounded shadow-sm">
+                        <div className="mb-1.5 w-full">
+                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
+                            <h3 className="text-xs font-bold uppercase text-amber-600 mb-0.5">CAMBIO</h3>
+                            <p className="text-[9px] text-gray-500 italic mb-1.5">{process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\""}</p>
+                            <div className="border-y border-dashed border-gray-400 py-0.5 uppercase font-bold text-[8.5px]">
                                 RIF: {process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"} <br /> REF: {process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}
                             </div>
                         </div>
 
-                        <div className="flex w-full justify-between items-center my-2 text-[10px]">
+                        <div className="flex w-full justify-between items-center my-1.5 text-[9px]">
                             <span className="font-bold text-amber-600">#CAM-{exchangeData.id.toString().padStart(6, '0')}</span>
-                            <span>{new Date(exchangeData.created_at).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })}</span>
+                            <span className="text-gray-600">{new Date(exchangeData.created_at).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })}</span>
                         </div>
 
-                        <div className="w-full bg-amber-50 border border-amber-200 rounded p-1.5 mb-2 text-left">
-                            <div className="text-[9px] font-bold">VENTA ORIGINAL: #{exchangeData.sale_id.toString().padStart(6, '0')}</div>
+                        <div className="w-full bg-amber-50 border border-amber-200 rounded p-1 mb-1.5 text-left">
+                            <div className="text-[8.5px] font-bold">VENTA ORIGINAL: #{exchangeData.sale_id.toString().padStart(6, '0')}</div>
                         </div>
 
                         {exchangeData.reason && (
-                            <div className="w-full text-[9px] mb-1 text-left">
+                            <div className="w-full text-[8.5px] mb-1 text-left">
                                 <span className="font-bold">MOTIVO: </span>
                                 <span>{exchangeData.reason}</span>
                             </div>
                         )}
 
                         <div className="w-full border-b border-dashed border-gray-400 pb-1 mb-1">
-                            <div className="text-[9px] font-bold text-red-600 mb-1 text-left">DEVUELTOS POR CLIENTE</div>
-                            <div className="flex w-full text-[9px] font-bold border-b border-gray-300 mb-1 pb-1">
-                                <span className="w-[45%] text-left">PRODUCTO</span>
-                                <span className="w-[10%] text-center">CNT</span>
-                                <span className="w-[45%] text-right">SUBTOTAL</span>
+                            <div className="text-[8.5px] font-bold text-red-600 mb-0.5 text-left">DEVUELTOS POR CLIENTE</div>
+                            <div className="flex w-full text-[8.5px] font-bold border-b border-gray-300 mb-1 pb-0.5">
+                                <span className="w-[50%] text-left">PRODUCTO</span>
+                                <span className="w-[15%] text-center">CNT</span>
+                                <span className="w-[35%] text-right">SUBTOTAL</span>
                             </div>
                             {exchangeData.items_out.map((item, idx) => (
-                                <div key={idx} className="flex flex-col w-full py-0.5 text-[10px] border-b border-dotted border-gray-200 last:border-0">
-                                    <div className="flex w-full justify-between">
-                                        <span className="w-[45%] text-left wrap-break-word pr-1 font-medium">{item.product_name || `Item #${item.product_id}`}</span>
-                                        <span className="w-[10%] text-center">{item.quantity}</span>
-                                        <span className="w-[45%] text-right font-bold">${item.subtotal_usd.toFixed(2)}</span>
+                                <div key={idx} className="flex flex-col w-full py-0.5 text-[9px] border-b border-dotted border-gray-200 last:border-0">
+                                    <div className="flex w-full justify-between items-start">
+                                        <span className="w-[50%] text-left wrap-break-word pr-1 font-medium leading-tight">{item.product_name || `Item #${item.product_id}`}</span>
+                                        <span className="w-[15%] text-center">{item.quantity}</span>
+                                        <span className="w-[35%] text-right font-bold">${item.subtotal_usd.toFixed(2)}</span>
                                     </div>
                                     {item.barcode && (
                                         <div className="flex w-full justify-between">
-                                            <span className="w-[45%] text-left text-[8px] italic text-gray-500">Código: {item.barcode}</span>
+                                            <span className="text-left text-[7.5px] italic text-gray-500">Cód: {item.barcode}</span>
                                         </div>
                                     )}
                                     <div className="flex w-full justify-end">
-                                        <span className="text-[8px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}</span>
+                                        <span className="text-[7.5px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}</span>
                                     </div>
                                 </div>
                             ))}
                         </div>
 
                         <div className="w-full border-b border-dashed border-gray-400 pb-1 mb-1">
-                            <div className="text-[9px] font-bold text-green-600 mb-1 text-left">ENTREGADOS AL CLIENTE</div>
-                            <div className="flex w-full text-[9px] font-bold border-b border-gray-300 mb-1 pb-1">
-                                <span className="w-[45%] text-left">PRODUCTO</span>
-                                <span className="w-[10%] text-center">CNT</span>
-                                <span className="w-[45%] text-right">SUBTOTAL</span>
+                            <div className="text-[8.5px] font-bold text-green-600 mb-0.5 text-left">ENTREGADOS AL CLIENTE</div>
+                            <div className="flex w-full text-[8.5px] font-bold border-b border-gray-300 mb-1 pb-0.5">
+                                <span className="w-[50%] text-left">PRODUCTO</span>
+                                <span className="w-[15%] text-center">CNT</span>
+                                <span className="w-[35%] text-right">SUBTOTAL</span>
                             </div>
                             {exchangeData.items_in.map((item, idx) => (
-                                <div key={idx} className="flex flex-col w-full py-0.5 text-[10px] border-b border-dotted border-gray-200 last:border-0">
-                                    <div className="flex w-full justify-between">
-                                        <span className="w-[45%] text-left wrap-break-word pr-1 font-medium">{item.product_name || `Item #${item.product_id}`}</span>
-                                        <span className="w-[10%] text-center">{item.quantity}</span>
-                                        <span className="w-[45%] text-right font-bold">${item.subtotal_usd.toFixed(2)}</span>
+                                <div key={idx} className="flex flex-col w-full py-0.5 text-[9px] border-b border-dotted border-gray-200 last:border-0">
+                                    <div className="flex w-full justify-between items-start">
+                                        <span className="w-[50%] text-left wrap-break-word pr-1 font-medium leading-tight">{item.product_name || `Item #${item.product_id}`}</span>
+                                        <span className="w-[15%] text-center">{item.quantity}</span>
+                                        <span className="w-[35%] text-right font-bold">${item.subtotal_usd.toFixed(2)}</span>
                                     </div>
                                     {item.barcode && (
                                         <div className="flex w-full justify-between">
-                                            <span className="w-[45%] text-left text-[8px] italic text-gray-500">Código: {item.barcode}</span>
+                                            <span className="text-left text-[7.5px] italic text-gray-500">Cód: {item.barcode}</span>
                                         </div>
                                     )}
                                     <div className="flex w-full justify-end">
-                                        <span className="text-[8px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}</span>
+                                        <span className="text-[7.5px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}</span>
                                     </div>
                                 </div>
                             ))}
                         </div>
 
-                        <div className="w-full flex justify-between items-center mt-2 border-t-2 border-amber-400 pt-2">
-                            <span className={`text-[12px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'} uppercase`}>
-                                {exchangeData.total_difference_usd >= 0 ? 'DIFERENCIA A FAVOR:' : 'DIFERENCIA A PAGAR:'}
+                        <div className="w-full flex justify-between items-center mt-1 border-t-2 border-amber-400 pt-1.5">
+                            <span className={`text-[10px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'} uppercase`}>
+                                {exchangeData.total_difference_usd >= 0 ? 'DIF. A FAVOR:' : 'DIF. A PAGAR:'}
                             </span>
                             <div className="text-right">
-                                <span className={`block text-[14px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                <span className={`block text-[12px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'}`}>
                                     ${Math.abs(exchangeData.total_difference_usd).toFixed(2)}
                                 </span>
-                                <span className="block text-[10px] font-bold text-gray-700">
+                                <span className="block text-[8.5px] font-bold text-gray-700">
                                     Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(Math.abs(exchangeData.total_difference_usd) * effectiveRate)}
                                 </span>
                             </div>
                         </div>
 
                         {exchangeData.payment_method && exchangeData.total_difference_usd > 0 && (
-                            <div className="w-full mt-1 text-[9px] text-left">
+                            <div className="w-full mt-1 text-[8.5px] text-left">
                                 <span className="font-bold">PAGADO CON: </span>
                                 <span>{exchangeData.payment_method.replace('_', ' ').toUpperCase()}</span>
                             </div>
                         )}
 
-                        <div className="w-full mt-4 flex flex-col items-center gap-2 pt-2 border-t border-dashed border-gray-400">
-                            <div id="exchange-ticket-barcode" className="scale-90 origin-center">
+                        <div className="w-full mt-2 flex flex-col items-center gap-1 pt-1.5 border-t border-dashed border-gray-400">
+                            <div id="exchange-ticket-barcode" className="scale-75 origin-center -my-2">
                                 <Barcode
                                     value={`CAM-${exchangeData.id.toString().padStart(10, '0')}`}
-                                    width={1.2}
-                                    height={30}
-                                    fontSize={10}
+                                    width={1.0}
+                                    height={24}
+                                    fontSize={9}
                                     displayValue={false}
                                     renderer="canvas"
                                 />
@@ -425,11 +446,12 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                                         difference: exchangeData.total_difference_usd,
                                         date: exchangeData.created_at
                                     })}
-                                    size={100}
+                                    size={70}
                                     level="M"
                                 />
-                                <p className="text-[8px] text-gray-400 mt-1">Escanea para verificar</p>
-                                <p className="text-[7px] text-gray-300 mt-2 font-bold uppercase tracking-widest">Powered by ViveresApp</p>
+                                <p className="text-[7.5px] text-gray-400 mt-0.5">Escanea para verificar</p>
+                                <p className="text-[6.5px] text-gray-400 mt-1 font-bold uppercase tracking-wider">¡Gracias por su preferencia!</p>
+                                <p className="text-[6px] text-gray-300 mt-1 font-semibold uppercase tracking-widest">Powered by ViveresApp</p>
                             </div>
                         </div>
                     </div>

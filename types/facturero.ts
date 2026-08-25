@@ -1,6 +1,6 @@
 export type PaperFormat = 'letter' | 'a4';
 
-export type InvoiceTheme = 'corporate' | 'modern' | 'classic' | 'creative';
+export type InvoiceTheme = 'corporate' | 'modern' | 'classic' | 'creative' | 'executive' | 'fiscal';
 
 export interface WatermarkConfig {
     enabled: boolean;

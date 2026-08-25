@@ -346,7 +346,9 @@ export function FactureroControlPanel({ config, onChange, onResetEnvDefaults }: 
                                     { id: 'corporate', label: ' Corporativo', desc: 'Encabezado elegante con color sólido' },
                                     { id: 'modern', label: ' Moderno Minimal', desc: 'Bloques de contraste oscuro y líneas finas' },
                                     { id: 'classic', label: ' Talonario Clásico', desc: 'Bordes dobles tradicionales tipo talonario' },
-                                    { id: 'creative', label: ' Branding Creativo', desc: 'Colores de marca y encabezado flexible' }
+                                    { id: 'creative', label: ' Branding Creativo', desc: 'Colores de marca y encabezado flexible' },
+                                    { id: 'executive', label: 'Ejecutivo / Slate', desc: 'Encabezado sofisticado en pizarra oscura con acentos' },
+                                    { id: 'fiscal', label: 'Comprobante Fiscal', desc: 'Cuadrícula formal SENIAT con cajas para emisor y receptor' }
                                 ].map(theme => (
                                     <button
                                         key={theme.id}
@@ -939,39 +941,84 @@ export function FactureroControlPanel({ config, onChange, onResetEnvDefaults }: 
                         </div>
 
                         {/* Rates & Taxes */}
-                        <div className="grid grid-cols-3 gap-2 pt-2">
+                        <div className="space-y-3 pt-3 border-t border-gray-200 dark:border-slate-800">
                             <div>
-                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">IVA %</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    max="100"
-                                    value={config.taxRatePercent}
-                                    onChange={(e) => onChange({ ...config, taxRatePercent: parseFloat(e.target.value) || 0 })}
-                                    className="w-full px-2.5 py-1.5 border rounded-lg text-xs font-bold"
-                                />
+                                <div className="flex items-center justify-between mb-1.5">
+                                    <label className="block text-[11px] font-bold text-gray-700 dark:text-slate-300 uppercase">
+                                        Impuesto al Valor Agregado (IVA)
+                                    </label>
+                                    <span className="text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400">
+                                        {config.taxRatePercent}%
+                                    </span>
+                                </div>
+                                <div className="flex items-center gap-1.5 flex-wrap">
+                                    <button
+                                        type="button"
+                                        onClick={() => onChange({ ...config, taxRatePercent: 16 })}
+                                        className={`cursor-pointer px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${config.taxRatePercent === 16
+                                                ? 'bg-indigo-600 text-white shadow-sm'
+                                                : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 hover:bg-gray-200'
+                                            }`}
+                                    >
+                                        IVA 16% (General)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onChange({ ...config, taxRatePercent: 8 })}
+                                        className={`cursor-pointer px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${config.taxRatePercent === 8
+                                                ? 'bg-indigo-600 text-white shadow-sm'
+                                                : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 hover:bg-gray-200'
+                                            }`}
+                                    >
+                                        IVA 8% (Reducido)
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => onChange({ ...config, taxRatePercent: 0 })}
+                                        className={`cursor-pointer px-3 py-1.5 text-xs font-bold rounded-lg transition-all ${config.taxRatePercent === 0
+                                                ? 'bg-emerald-600 text-white shadow-sm'
+                                                : 'bg-gray-100 dark:bg-slate-800 text-gray-700 dark:text-slate-300 hover:bg-gray-200'
+                                            }`}
+                                    >
+                                        Exento (0%)
+                                    </button>
+                                </div>
                             </div>
-                            <div>
-                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Delivery ($)</label>
-                                <input
-                                    type="number"
-                                    min="0"
-                                    step="0.5"
-                                    value={config.deliveryFeeUsd}
-                                    onChange={(e) => onChange({ ...config, deliveryFeeUsd: parseFloat(e.target.value) || 0 })}
-                                    className="w-full px-2.5 py-1.5 border rounded-lg text-xs font-bold"
-                                />
-                            </div>
-                            <div>
-                                <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tasa BCV</label>
-                                <input
-                                    type="number"
-                                    min="1"
-                                    step="0.01"
-                                    value={config.bcvRate}
-                                    onChange={(e) => onChange({ ...config, bcvRate: parseFloat(e.target.value) || 1 })}
-                                    className="w-full px-2.5 py-1.5 border rounded-lg text-xs font-bold text-emerald-600"
-                                />
+
+                            <div className="grid grid-cols-3 gap-2.5 pt-1">
+                                <div>
+                                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">% IVA Libre</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        max="100"
+                                        value={config.taxRatePercent}
+                                        onChange={(e) => onChange({ ...config, taxRatePercent: parseFloat(e.target.value) || 0 })}
+                                        className="w-full px-2.5 py-1.5 border rounded-lg text-xs font-bold dark:bg-slate-900"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Delivery ($)</label>
+                                    <input
+                                        type="number"
+                                        min="0"
+                                        step="0.5"
+                                        value={config.deliveryFeeUsd}
+                                        onChange={(e) => onChange({ ...config, deliveryFeeUsd: parseFloat(e.target.value) || 0 })}
+                                        className="w-full px-2.5 py-1.5 border rounded-lg text-xs font-bold dark:bg-slate-900"
+                                    />
+                                </div>
+                                <div>
+                                    <label className="block text-[10px] font-bold text-gray-500 uppercase mb-1">Tasa BCV</label>
+                                    <input
+                                        type="number"
+                                        min="1"
+                                        step="0.01"
+                                        value={config.bcvRate}
+                                        onChange={(e) => onChange({ ...config, bcvRate: parseFloat(e.target.value) || 1 })}
+                                        className="w-full px-2.5 py-1.5 border rounded-lg text-xs font-bold text-emerald-600 dark:bg-slate-900"
+                                    />
+                                </div>
                             </div>
                         </div>
                     </div>

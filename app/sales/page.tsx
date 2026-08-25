@@ -16,8 +16,11 @@ import {
     RotateCcw,
     RefreshCw,
     History,
-    X
+    X,
+    Sparkles,
+    Palette
 } from "lucide-react";
+import Link from "next/link";
 import { formatCurrency } from "@/lib/utils";
 
 import { SaleTicket } from "@/components/sales/SaleTicket";
@@ -190,14 +193,23 @@ export default function SalesPage() {
 
     return (
         <div className="space-y-6">
-            <div className="flex flex-col gap-2">
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-                    <Receipt className="h-6 w-6 text-indigo-600" />
-                    Historial de Ventas
-                </h2>
-                <p className="text-gray-500 dark:text-gray-400">
-                    Resumen y detalle de todas las transacciones
-                </p>
+            <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div className="flex flex-col gap-1">
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
+                        <Receipt className="h-6 w-6 text-indigo-600" />
+                        Historial de Ventas
+                    </h2>
+                    <p className="text-gray-500 dark:text-gray-400 text-sm">
+                        Resumen y detalle de todas las transacciones
+                    </p>
+                </div>
+                <Link
+                    href="/sales/facturero"
+                    className="inline-flex items-center justify-center gap-2 px-4 py-2.5 bg-linear-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white font-bold text-xs rounded-xl shadow-md transition-all self-start sm:self-auto cursor-pointer"
+                >
+                    <Sparkles className="w-4 h-4" />
+                    Facturero Personalizado
+                </Link>
             </div>
 
             {/* Stats Grid */}
@@ -406,6 +418,13 @@ export default function SalesPage() {
                                                             >
                                                                 <FileText className="h-4 w-4" />
                                                             </button>
+                                                            <Link
+                                                                href={`/sales/facturero?saleId=${sale.id}`}
+                                                                className="cursor-pointer rounded-lg p-2 text-purple-500 hover:bg-purple-100 hover:text-purple-700 dark:text-purple-400 dark:hover:bg-purple-900/40 inline-flex items-center"
+                                                                title="Personalizar en Facturero"
+                                                            >
+                                                                <Palette className="h-4 w-4" />
+                                                            </Link>
                                                             <button
                                                                 onClick={() => setHistorySaleId(sale.id)}
                                                                 className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-gray-100 hover:text-gray-700 dark:text-gray-400 dark:hover:bg-gray-800"

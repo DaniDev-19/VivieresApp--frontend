@@ -104,6 +104,16 @@ export interface Sale {
 }
 
 
+export interface CartItem {
+    id: number;
+    name: string;
+    price: number;
+    quantity: number;
+    image_url?: string;
+    tax_rate?: number;
+    apply_iva_web?: boolean;
+}
+
 export interface WebOrderItem {
     id: number;
     product_id: number;
