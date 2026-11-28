@@ -12,8 +12,11 @@ import { ContactSection } from "@/components/public/ContactSection";
 import { PublicFooter } from "@/components/public/PublicFooter";
 import { InfiniteMarquee } from "@/components/shared/InfiniteMarquee";
 import { Product, Rate } from "@/types";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 export default function RootPage() {
+    const { config } = useBusinessConfig();
+    const bizName = config.business_info.name || "Viveres App";
     const [search, setSearch] = useState("");
     const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
 
@@ -66,10 +69,9 @@ export default function RootPage() {
             <header className="sticky top-0 z-30 w-full bg-white/80 backdrop-blur-md border-b border-gray-200 dark:bg-gray-900/80 dark:border-gray-800">
                 <div className="container mx-auto px-4 h-16 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <img src="/logo.png" alt={`${process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp"} Logo`} className="w-12 h-12 object-contain rounded-full shadow-md border-2 border-indigo-100 dark:border-indigo-900" />
-                        <span className="text-lg font-bold bg-linear-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent">
-                            {"Viveres App"}
-                            {/* {process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp"} */}
+                        <img src="/logo.png" alt={`${bizName} Logo`} className="w-10 h-10 sm:w-12 sm:h-12 object-contain rounded-full shadow-md border-2 border-indigo-100 dark:border-indigo-900" />
+                        <span className="text-base sm:text-lg font-bold bg-linear-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent truncate max-w-[170px] sm:max-w-none">
+                            {bizName}
                         </span>
                     </div>
 
@@ -96,6 +98,19 @@ export default function RootPage() {
                     </button>
                 </div>
             </header>
+
+            {/* Mobile Search Input */}
+            <div className="md:hidden px-4 py-2.5 bg-white/95 dark:bg-gray-900/95 border-b border-gray-100 dark:border-gray-800 backdrop-blur-sm sticky top-16 z-20">
+                <div className="relative">
+                    <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
+                    <input
+                        value={search}
+                        onChange={e => setSearch(e.target.value)}
+                        className="w-full bg-gray-100 dark:bg-gray-800 border-none rounded-xl py-2 pl-10 pr-4 text-xs focus:ring-2 focus:ring-indigo-500"
+                        placeholder="Buscar víveres, marcas o productos..."
+                    />
+                </div>
+            </div>
 
             {/* Banner */}
             <div className="bg-indigo-900 text-white text-xs py-2 text-center">
@@ -241,6 +256,25 @@ export default function RootPage() {
 
             <ContactSection />
             <PublicFooter />
+
+            {/* Mobile Floating Cart Button */}
+            {totalItems > 0 && (
+                <motion.button
+                    initial={{ scale: 0, opacity: 0 }}
+                    animate={{ scale: 1, opacity: 1 }}
+                    exit={{ scale: 0, opacity: 0 }}
+                    onClick={() => setIsCheckoutOpen(true)}
+                    className="fixed bottom-5 right-5 z-40 sm:hidden flex items-center gap-2.5 bg-indigo-600 hover:bg-indigo-700 text-white px-5 py-3.5 rounded-full shadow-2xl shadow-indigo-600/40 font-bold text-sm active:scale-95 transition-all"
+                >
+                    <div className="relative">
+                        <ShoppingCart className="w-5 h-5" />
+                        <span className="absolute -top-2 -right-2 bg-red-500 text-white text-[10px] w-4 h-4 flex items-center justify-center rounded-full font-black">
+                            {totalItems}
+                        </span>
+                    </div>
+                    <span>Ver Carrito</span>
+                </motion.button>
+            )}
 
             <CheckoutModal isOpen={isCheckoutOpen} onClose={() => setIsCheckoutOpen(false)} bcvRate={bcvRate} />
         </div>

@@ -319,19 +319,19 @@ export function generateFactureroPdf(config: InvoiceConfig, action: 'download' |
 
     const tableStartY = config.theme === 'fiscal' ? custY + 26 : custY + 30;
 
-    // --- 6. Items Table (autoTable) ---
+    // --- 6. Items Table (autoTable - En Bolívares Bs. según normativa SENIAT) ---
+    const fmtBs = (valUsd: number) =>
+        `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(valUsd * (config.bcvRate || 1))}`;
+
     const tableData = config.items.map(item => {
         const lineTotalUsd = item.quantity * item.unitPriceUsd;
-        const lineTotalVes = lineTotalUsd * config.bcvRate;
-
         const descStr = item.code ? `${item.description}\n[Cód: ${item.code}]` : item.description;
 
         return [
             descStr,
             item.quantity.toString(),
-            `$${item.unitPriceUsd.toFixed(2)}`,
-            `$${lineTotalUsd.toFixed(2)}`,
-            `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(lineTotalVes)}`
+            fmtBs(item.unitPriceUsd),
+            fmtBs(lineTotalUsd)
         ];
     });
 
@@ -340,7 +340,7 @@ export function generateFactureroPdf(config: InvoiceConfig, action: 'download' |
 
     autoTable(doc, {
         startY: tableStartY,
-        head: [['Descripción del Producto / Servicio', 'Cant.', 'P. Unit ($)', 'Total ($)', 'Total (Bs)']],
+        head: [['Descripción del Producto / Servicio', 'Cant.', 'P. Unit (Bs.)', 'Total (Bs.)']],
         body: tableData,
         theme: isFiscal || config.theme === 'classic' ? 'grid' : 'striped',
         headStyles: {
@@ -355,22 +355,20 @@ export function generateFactureroPdf(config: InvoiceConfig, action: 'download' |
         },
         columnStyles: {
             0: { cellWidth: 'auto' },
-            1: { halign: 'center', cellWidth: 16 },
-            2: { halign: 'right', cellWidth: 28 },
-            3: { halign: 'right', cellWidth: 28 },
-            4: { halign: 'right', cellWidth: 38 }
+            1: { halign: 'center', cellWidth: 18 },
+            2: { halign: 'right', cellWidth: 38 },
+            3: { halign: 'right', cellWidth: 40 }
         },
         margin: { left: 20, right: 20 }
     });
 
     const finalTableY = (doc as any).lastAutoTable.finalY + 6;
 
-    // --- 7. Calculation of Totals ---
+    // --- 7. Calculation of Totals (en Bolívares Bs.) ---
     const subtotalUsd = config.items.reduce((acc, item) => acc + (item.quantity * item.unitPriceUsd), 0);
     const taxUsd = subtotalUsd * ((config.taxRatePercent || 0) / 100);
     const deliveryUsd = config.deliveryFeeUsd || 0;
     const totalUsd = subtotalUsd + taxUsd + deliveryUsd;
-    const totalVes = totalUsd * config.bcvRate;
 
     const rightColX = pageWidth - 20;
     let totY = finalTableY;
@@ -379,91 +377,75 @@ export function generateFactureroPdf(config: InvoiceConfig, action: 'download' |
     if (isFiscal) {
         doc.setLineWidth(0.4);
         doc.setDrawColor(40);
-        doc.rect(rightColX - 65, totY - 2, 65, 38);
+        doc.rect(rightColX - 75, totY - 2, 75, 38);
         doc.setFontSize(8);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(30);
-        doc.text("LIQUIDACIÓN FISCAL", rightColX - 32.5, totY + 2, { align: "center" });
-        doc.line(rightColX - 65, totY + 4, rightColX, totY + 4);
+        doc.text("LIQUIDACIÓN FISCAL", rightColX - 37.5, totY + 2, { align: "center" });
+        doc.line(rightColX - 75, totY + 4, rightColX, totY + 4);
 
         totY += 8;
         doc.setFont("helvetica", "normal");
         doc.setFontSize(8);
-        doc.text("Base Imponible:", rightColX - 60, totY);
-        doc.text(`$${subtotalUsd.toFixed(2)}`, rightColX - 3, totY, { align: "right" });
+        doc.text("Base Imponible:", rightColX - 70, totY);
+        doc.text(fmtBs(subtotalUsd), rightColX - 3, totY, { align: "right" });
         totY += 5;
 
-        doc.text(`IVA (${config.taxRatePercent}%):`, rightColX - 60, totY);
-        doc.text(config.taxRatePercent > 0 ? `$${taxUsd.toFixed(2)}` : "EXENTO", rightColX - 3, totY, { align: "right" });
+        doc.text(`IVA (${config.taxRatePercent}%):`, rightColX - 70, totY);
+        doc.text(config.taxRatePercent > 0 ? fmtBs(taxUsd) : "EXENTO (Bs. 0,00)", rightColX - 3, totY, { align: "right" });
         totY += 5;
 
         if (deliveryUsd > 0) {
-            doc.text("Delivery / Flete:", rightColX - 60, totY);
-            doc.text(`$${deliveryUsd.toFixed(2)}`, rightColX - 3, totY, { align: "right" });
+            doc.text("Delivery / Flete:", rightColX - 70, totY);
+            doc.text(fmtBs(deliveryUsd), rightColX - 3, totY, { align: "right" });
             totY += 5;
         }
 
-        doc.line(rightColX - 65, totY, rightColX, totY);
+        doc.line(rightColX - 75, totY, rightColX, totY);
         totY += 4.5;
         doc.setFont("helvetica", "bold");
         doc.setFontSize(9.5);
-        doc.text("TOTAL FACTURA:", rightColX - 60, totY);
-        doc.text(`$${totalUsd.toFixed(2)}`, rightColX - 3, totY, { align: "right" });
-
-        totY += 10;
-        doc.setFontSize(8.5);
-        doc.setTextColor(40);
-        doc.text(`Total en Bs: Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(totalVes)}`, rightColX, totY, { align: "right" });
-        doc.setFontSize(7.5);
-        doc.setFont("helvetica", "normal");
-        doc.text(`(Tasa BCV: ${config.bcvRate.toFixed(2)} VES/USD)`, rightColX, totY + 4, { align: "right" });
+        doc.text("TOTAL FACTURA:", rightColX - 70, totY);
+        doc.text(fmtBs(totalUsd), rightColX - 3, totY, { align: "right" });
     } else {
         doc.setFontSize(9);
         doc.setFont("helvetica", "normal");
         doc.setTextColor(80);
 
         // Subtotal
-        doc.text("Base Imponible / Subtotal:", rightColX - 55, totY);
-        doc.text(`$${subtotalUsd.toFixed(2)}`, rightColX, totY, { align: "right" });
+        doc.text("Base Imponible:", rightColX - 65, totY);
+        doc.text(fmtBs(subtotalUsd), rightColX, totY, { align: "right" });
         totY += 5;
 
         // Tax / IVA if applicable
         if (config.taxRatePercent > 0) {
-            doc.text(`IVA (${config.taxRatePercent}%):`, rightColX - 55, totY);
-            doc.text(`$${taxUsd.toFixed(2)}`, rightColX, totY, { align: "right" });
+            doc.text(`IVA (${config.taxRatePercent}%):`, rightColX - 65, totY);
+            doc.text(fmtBs(taxUsd), rightColX, totY, { align: "right" });
             totY += 5;
         } else {
-            doc.text("Condición IVA:", rightColX - 55, totY);
-            doc.text("Exento (0%)", rightColX, totY, { align: "right" });
+            doc.text("Exento (E):", rightColX - 65, totY);
+            doc.text("Bs. 0,00", rightColX, totY, { align: "right" });
             totY += 5;
         }
 
         // Delivery fee if applicable
         if (deliveryUsd > 0) {
-            doc.text("Delivery / Envío:", rightColX - 55, totY);
-            doc.text(`$${deliveryUsd.toFixed(2)}`, rightColX, totY, { align: "right" });
+            doc.text("Delivery / Envío:", rightColX - 65, totY);
+            doc.text(fmtBs(deliveryUsd), rightColX, totY, { align: "right" });
             totY += 5;
         }
 
         // TOTAL Badge Box
         doc.setFillColor(isExecutive ? 15 : primaryRgb.r, isExecutive ? 23 : primaryRgb.g, isExecutive ? 42 : primaryRgb.b);
-        doc.roundedRect(rightColX - 60, totY, 60, 10, 1.5, 1.5, 'F');
+        doc.roundedRect(rightColX - 72, totY, 72, 10, 1.5, 1.5, 'F');
 
-        doc.setFontSize(10);
+        doc.setFontSize(9.5);
         doc.setFont("helvetica", "bold");
         doc.setTextColor(255, 255, 255);
-        doc.text("TOTAL GENERAL:", rightColX - 55, totY + 6.5);
-        doc.text(`$${totalUsd.toFixed(2)}`, rightColX - 3, totY + 6.5, { align: "right" });
+        doc.text("TOTAL GENERAL:", rightColX - 68, totY + 6.5);
+        doc.text(fmtBs(totalUsd), rightColX - 3, totY + 6.5, { align: "right" });
 
         totY += 14;
-        doc.setFontSize(9);
-        doc.setFont("helvetica", "bold");
-        doc.setTextColor(50);
-        doc.text(`Total en Bs: Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(totalVes)}`, rightColX, totY, { align: "right" });
-        doc.setFontSize(7.5);
-        doc.setFont("helvetica", "normal");
-        doc.setTextColor(120);
-        doc.text(`(Tasa Oficial BCV: ${config.bcvRate.toFixed(2)} VES/USD)`, rightColX, totY + 4, { align: "right" });
     }
 
     // Left side Payment & Notes block
@@ -514,9 +496,10 @@ export function generateFactureroPdf(config: InvoiceConfig, action: 'download' |
     }
 
     // --- 9. Footer ---
+    // NOTA SENIAT (oculta al cliente): Requiere imprenta autorizada por el SENIAT para validez fiscal
     doc.setFontSize(8);
     doc.setTextColor(140);
-    const footerText = config.terms || "Esta es una representación física / administrativa de la factura. Gracias por su preferencia.";
+    const footerText = config.terms || "Gracias por su preferencia.";
     doc.text(footerText, pageWidth / 2, pageHeight - 10, { align: "center" });
 
     // Save or Preview

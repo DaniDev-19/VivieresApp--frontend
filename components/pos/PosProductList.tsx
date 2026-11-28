@@ -1,5 +1,5 @@
 import { useState, useMemo } from "react";
-import { Eye, ImageIcon, Package, Plus, ShoppingCart, Tag } from "lucide-react";
+import { Eye, ImageIcon, Minus, Package, Plus, ShoppingCart, Tag } from "lucide-react";
 import { getImageUrl } from "@/lib/utils";
 import { Product } from "@/types";
 import { CartItem } from "@/store/salesStore";
@@ -9,6 +9,7 @@ interface PosProductListProps {
     isLoading?: boolean;
     cartItems?: CartItem[];
     onAdd: (product: Product, priceType: "normal" | "offer") => void;
+    onDecrement?: (productId: number) => void;
     onViewDetail: (product: Product) => void;
 }
 
@@ -17,6 +18,7 @@ export function PosProductList({
     isLoading,
     cartItems = [],
     onAdd,
+    onDecrement,
     onViewDetail,
 }: PosProductListProps) {
     const [imageProduct, setImageProduct] = useState<Product | null>(null);
@@ -43,6 +45,121 @@ export function PosProductList({
 
     return (
         <>
+            {/* Mobile Cards View (< sm) */}
+            <div className="space-y-2 p-1 sm:hidden">
+                {products.map((product) => {
+                    const hasOffer = product.offer_price_usd != null && product.offer_price_usd > 0;
+                    const productId = product.id ?? 0;
+                    const cartQty = cartMap.get(productId) || 0;
+                    const isInCart = cartQty > 0;
+                    const isMaxStock = cartQty >= product.stock_quantity;
+
+                    return (
+                        <div
+                            key={product.id}
+                            onClick={() => onAdd(product, "normal")}
+                            className={`cursor-pointer rounded-2xl border p-3 shadow-xs transition-all active:scale-[0.99] ${
+                                isInCart
+                                    ? "border-indigo-500 bg-indigo-50/90 dark:border-indigo-500 dark:bg-indigo-950/40 ring-1 ring-indigo-500/30"
+                                    : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900 hover:border-indigo-200"
+                            }`}
+                        >
+                            <div className="flex items-start gap-3">
+                                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-gray-100 bg-gray-50 dark:border-gray-700 dark:bg-gray-800 flex items-center justify-center">
+                                    {product.image_url ? (
+                                        <img src={getImageUrl(product.image_url)!} alt={product.name} className="h-full w-full object-cover" />
+                                    ) : (
+                                        <Package className={`h-6 w-6 ${isInCart ? "text-indigo-600 dark:text-indigo-400" : "text-gray-400"}`} />
+                                    )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <div className="flex items-start justify-between gap-1">
+                                        <h4 className={`text-xs font-bold leading-snug ${isInCart ? "text-indigo-950 dark:text-indigo-100" : "text-gray-900 dark:text-white"}`}>
+                                            {product.name}
+                                        </h4>
+                                        <div className="text-right shrink-0">
+                                            <span className="text-sm font-extrabold text-indigo-600 dark:text-indigo-400">
+                                                ${Number(product.price_usd).toFixed(2)}
+                                            </span>
+                                            {hasOffer && (
+                                                <span className="block text-[11px] font-bold text-orange-600 dark:text-orange-400">
+                                                    ${Number(product.offer_price_usd).toFixed(2)}
+                                                </span>
+                                            )}
+                                        </div>
+                                    </div>
+                                    <p className="font-mono text-[11px] text-gray-400 mt-0.5">{product.barcode}</p>
+                                    <div className="mt-2 flex items-center justify-between">
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                            <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                                product.stock_quantity <= 0
+                                                    ? "bg-red-100 text-red-700 dark:bg-red-950/60 dark:text-red-400"
+                                                    : product.stock_quantity <= product.min_stock_level
+                                                    ? "bg-amber-100 text-amber-800 dark:bg-amber-950/60 dark:text-amber-300"
+                                                    : "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400"
+                                            }`}>
+                                                Stock: {product.stock_quantity}
+                                            </span>
+                                            {isInCart && (
+                                                <span className="inline-flex items-center gap-1 rounded-full bg-indigo-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs">
+                                                    <ShoppingCart className="h-2.5 w-2.5" />
+                                                    {cartQty} en carrito
+                                                </span>
+                                            )}
+                                        </div>
+                                        <div className="flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                                            <button
+                                                type="button"
+                                                onClick={() => onViewDetail(product)}
+                                                className="cursor-pointer rounded-lg bg-indigo-50 p-1.5 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/50 dark:text-indigo-400 transition-colors"
+                                                title="Ver detalle"
+                                            >
+                                                <Eye className="h-4 w-4" />
+                                            </button>
+                                            {hasOffer && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onAdd(product, "offer")}
+                                                    className="cursor-pointer rounded-lg bg-orange-500 p-1.5 text-white hover:bg-orange-600 transition-colors"
+                                                    title="Agregar con precio de oferta"
+                                                >
+                                                    <Tag className="h-4 w-4" />
+                                                </button>
+                                            )}
+                                            {isInCart && onDecrement && (
+                                                <button
+                                                    type="button"
+                                                    onClick={() => onDecrement(productId)}
+                                                    className="cursor-pointer rounded-lg bg-rose-500 p-1.5 text-white hover:bg-rose-600 transition-colors"
+                                                    title="Quitar 1 del carrito"
+                                                >
+                                                    <Minus className="h-4 w-4" />
+                                                </button>
+                                            )}
+                                            <button
+                                                type="button"
+                                                onClick={() => onAdd(product, "normal")}
+                                                disabled={isMaxStock}
+                                                className={`cursor-pointer rounded-lg p-1.5 text-white transition-colors ${
+                                                    isMaxStock
+                                                        ? "bg-gray-300 opacity-60 dark:bg-gray-700"
+                                                        : "bg-indigo-600 hover:bg-indigo-700"
+                                                }`}
+                                                title={isMaxStock ? "Stock máximo" : "Agregar"}
+                                            >
+                                                <Plus className="h-4 w-4" />
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    );
+                })}
+            </div>
+
+            {/* Desktop Table View (>= sm) */}
+            <div className="hidden sm:block">
             <table className="w-full min-w-0 table-fixed text-left text-sm">
                 <thead className="sticky top-0 z-10 bg-gray-50 text-[10px] uppercase text-gray-500 dark:bg-gray-800 dark:text-gray-400 sm:text-xs">
                     <tr>
@@ -189,6 +306,16 @@ export function PosProductList({
                                                 <Tag className="h-3.5 w-3.5" />
                                             </button>
                                         )}
+                                        {isInCart && onDecrement && (
+                                            <button
+                                                type="button"
+                                                onClick={() => onDecrement(productId)}
+                                                className="cursor-pointer rounded-md bg-rose-500 p-1.5 text-white hover:bg-rose-600 transition-all"
+                                                title="Quitar 1 del carrito"
+                                            >
+                                                <Minus className="h-3.5 w-3.5" />
+                                            </button>
+                                        )}
                                         <button
                                             type="button"
                                             onClick={() => onAdd(product, "normal")}
@@ -208,6 +335,7 @@ export function PosProductList({
                     })}
                 </tbody>
             </table>
+            </div>
 
             {imageProduct?.image_url && (
                 <div

@@ -1,4 +1,5 @@
 import React from "react";
+import { formatBs } from "@/lib/ticketFormat";
 
 interface ExchangeTicketEmailProps {
     exchangeData: {
@@ -29,6 +30,7 @@ interface ExchangeTicketEmailProps {
     businessDescription?: string;
     businessRif?: string;
     businessPhone?: string;
+    businessAddress?: string;
 }
 
 export function ExchangeTicketEmail({
@@ -37,7 +39,8 @@ export function ExchangeTicketEmail({
     businessName = "Víveres App",
     businessDescription = "Control de Ventas & Facturación",
     businessRif = "J-00000000-0",
-    businessPhone = "0416-7659711"
+    businessPhone = "0416-7659711",
+    businessAddress = "Venezuela"
 }: ExchangeTicketEmailProps) {
     const effectiveRate = rates?.BCV || 0;
     const formattedDate = new Date(exchangeData.created_at).toLocaleDateString("es-VE", {
@@ -90,17 +93,12 @@ export function ExchangeTicketEmail({
                                 {item.product_name || `Producto #${item.product_id}`}
                             </p>
                             <p style={{ fontSize: "10px", color: "#9ca3af", margin: "2px 0 0 0" }}>
-                                ${item.unit_price_usd.toFixed(2)} / unidad
+                                {formatBs(item.unit_price_usd * effectiveRate)} / unidad
                             </p>
                         </td>
                         <td style={{ ...styles.tdRight, textAlign: "center" as const }}>{item.quantity}</td>
                         <td style={{ ...styles.tdRight, fontWeight: "bold", color }}>
-                            ${item.subtotal_usd.toFixed(2)}
-                            {effectiveRate > 0 && (
-                                <span style={{ display: "block", fontSize: "9px", color: "#6b7280", fontWeight: "normal", marginTop: "2px" }}>
-                                    Bs. {new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}
-                                </span>
-                            )}
+                            {formatBs(item.subtotal_usd * effectiveRate)}
                         </td>
                     </tr>
                 ))}
@@ -114,7 +112,12 @@ export function ExchangeTicketEmail({
                 <div style={styles.header}>
                     <h1 style={styles.headerTitle}>{businessName.toUpperCase()}</h1>
                     <p style={styles.headerSub}>{businessDescription}</p>
-                    <span style={styles.badge}>CAMBIO DE PRODUCTO</span>
+                    <p style={{ ...styles.headerSub, marginTop: "6px", fontSize: "11px" }}>
+                        RIF: {businessRif} | TEL: {businessPhone}
+                    </p>
+                    <p style={{ ...styles.headerSub, fontSize: "10px", opacity: "0.85" }}>{businessAddress}</p>
+                    {/* NOTA SENIAT: Comprobante de control interno hasta homologación con imprenta autorizada */}
+                    <span style={styles.badge}>COMPROBANTE DE CAMBIO</span>
                 </div>
                 <div style={styles.content}>
                     <h2 style={styles.greeting}>Confirmación de Cambio</h2>
@@ -131,7 +134,7 @@ export function ExchangeTicketEmail({
                                 </div>
                             </div>
                             <div style={{ textAlign: "right" as const }}>
-                                <div style={styles.infoBoxLabel}>Venta Original</div>
+                                <div style={styles.infoBoxLabel}>Factura Afectada</div>
                                 <div style={styles.infoBoxValue}>#{exchangeData.sale_id.toString().padStart(6, "0")}</div>
                             </div>
                         </div>
@@ -173,12 +176,7 @@ export function ExchangeTicketEmail({
                                     {diffLabel}
                                 </td>
                                 <td style={{ padding: "12px 0", textAlign: "right" as const, color: diffColor, fontWeight: "800", fontSize: "20px" }}>
-                                    ${Math.abs(exchangeData.total_difference_usd).toFixed(2)}
-                                    {effectiveRate > 0 && (
-                                        <span style={{ display: "block", fontSize: "13px", color: "#6b7280", fontWeight: "600" }}>
-                                            Bs. {new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2 }).format(Math.abs(exchangeData.total_difference_usd) * effectiveRate)}
-                                        </span>
-                                    )}
+                                    {formatBs(Math.abs(exchangeData.total_difference_usd) * effectiveRate)}
                                 </td>
                             </tr>
                             {exchangeData.payment_method && exchangeData.total_difference_usd > 0 && (

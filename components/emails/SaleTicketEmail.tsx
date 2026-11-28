@@ -1,4 +1,5 @@
 import React from "react";
+import { formatBs } from "@/lib/ticketFormat";
 
 interface SaleTicketEmailProps {
     sale: {
@@ -18,6 +19,7 @@ interface SaleTicketEmailProps {
     businessDescription?: string;
     businessRif?: string;
     businessPhone?: string;
+    businessAddress?: string;
 }
 
 export function SaleTicketEmail({
@@ -26,7 +28,8 @@ export function SaleTicketEmail({
     businessName = "Víveres App",
     businessDescription = "Control de Ventas & Facturación",
     businessRif = "J-00000000-0",
-    businessPhone = "0416-7659711"
+    businessPhone = "0416-7659711",
+    businessAddress = "Venezuela"
 }: SaleTicketEmailProps) {
     const effectiveRate = sale.payments?.find(p => p.currency === 'VES')?.exchange_rate || rates?.BCV || 0;
     const formattedDate = new Date(sale.created_at).toLocaleDateString('es-VE', {
@@ -220,9 +223,12 @@ export function SaleTicketEmail({
                 <div style={styles.header}>
                     <h1 style={styles.headerTitle}>{businessName.toUpperCase()}</h1>
                     <p style={styles.headerSub}>{businessDescription}</p>
-                    <span style={styles.badge}>Completada</span>
-                    {/* <p style={styles.headerSub}>{businessRif}</p> */}
-                    {/* <p style={styles.headerSub}>{businessPhone}</p> */}
+                    <p style={{ ...styles.headerSub, marginTop: "6px", fontSize: "11px" }}>
+                        RIF: {businessRif} | TEL: {businessPhone}
+                    </p>
+                    <p style={{ ...styles.headerSub, fontSize: "10px", opacity: "0.85" }}>{businessAddress}</p>
+                    {/* NOTA SENIAT: Comprobante de control interno hasta homologación con imprenta autorizada */}
+                    <span style={styles.badge}>COMPROBANTE #{sale.id.toString().padStart(6, '0')}</span>
                 </div>
 
                 <div style={styles.content}>
@@ -266,8 +272,8 @@ export function SaleTicketEmail({
                         </thead>
                         <tbody>
                             {sale.items.map((item, idx) => {
-                                const itemTotal = item.quantity * item.unit_price_usd;
-                                const itemTotalBs = itemTotal * effectiveRate;
+                                const unitPriceBs = item.unit_price_usd * effectiveRate;
+                                const itemTotalBs = item.quantity * unitPriceBs;
                                 return (
                                     <tr key={idx}>
                                         <td style={styles.td}>
@@ -275,14 +281,9 @@ export function SaleTicketEmail({
                                             {item.code && <p style={styles.prodCode}>Código: {item.code}</p>}
                                         </td>
                                         <td style={{ ...styles.tdRight, textAlign: "center" }}>{item.quantity}</td>
-                                        <td style={styles.tdRight}>${item.unit_price_usd.toFixed(2)}</td>
+                                        <td style={styles.tdRight}>{formatBs(unitPriceBs)}</td>
                                         <td style={{ ...styles.tdRight, fontWeight: "bold" }}>
-                                            ${itemTotal.toFixed(2)}
-                                            {effectiveRate > 0 && (
-                                                <span style={{ display: "block", fontSize: "9px", color: "#6b7280", fontWeight: "normal", marginTop: "2px" }}>
-                                                    Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(itemTotalBs)}
-                                                </span>
-                                            )}
+                                            {formatBs(itemTotalBs)}
                                         </td>
                                     </tr>
                                 );
@@ -294,46 +295,31 @@ export function SaleTicketEmail({
                     <table style={styles.summaryTable}>
                         <tbody>
                             <tr style={styles.summaryRow}>
-                                <td style={styles.summaryLabel}>Subtotal USD:</td>
-                                <td style={styles.summaryValue}>${subtotal.toFixed(2)}</td>
+                                <td style={styles.summaryLabel}>
+                                    {sale.total_tax_usd && sale.total_tax_usd > 0 ? "Base Imponible:" : "Monto Exento (E):"}
+                                </td>
+                                <td style={styles.summaryValue}>{formatBs(subtotal * effectiveRate)}</td>
                             </tr>
 
-                            {sale.total_tax_usd && sale.total_tax_usd > 0 ? (
-                                <tr style={styles.summaryRow}>
-                                    <td style={styles.summaryLabel}>IVA USD:</td>
-                                    <td style={styles.summaryValue}>${sale.total_tax_usd.toFixed(2)}</td>
-                                </tr>
-                            ) : null}
+                            <tr style={styles.summaryRow}>
+                                <td style={styles.summaryLabel}>IVA (16%):</td>
+                                <td style={styles.summaryValue}>{formatBs((sale.total_tax_usd || 0) * effectiveRate)}</td>
+                            </tr>
 
                             {sale.delivery_amount_usd && sale.delivery_amount_usd > 0 ? (
                                 <tr style={styles.summaryRow}>
-                                    <td style={styles.summaryLabel}>Delivery USD:</td>
-                                    <td style={styles.summaryValue}>${sale.delivery_amount_usd.toFixed(2)}</td>
+                                    <td style={styles.summaryLabel}>Delivery:</td>
+                                    <td style={styles.summaryValue}>{formatBs(sale.delivery_amount_usd * effectiveRate)}</td>
                                 </tr>
                             ) : null}
 
-                            {effectiveRate > 0 && (
-                                <tr style={styles.summaryRow}>
-                                    <td style={styles.summaryLabel}>Tasa de Cambio (BCV):</td>
-                                    <td style={styles.summaryValue}>Bs. {effectiveRate.toFixed(2)}</td>
-                                </tr>
-                            )}
-
-                            {/* Total USD */}
-                            <tr style={{ ...styles.summaryRow, borderTop: "1px solid #f3f4f6" }}>
-                                <td style={{ ...styles.summaryLabel, fontWeight: "bold", paddingTop: "8px" }}>Total USD:</td>
-                                <td style={{ ...styles.summaryValue, fontWeight: "bold", paddingTop: "8px" }}>${sale.total_amount_usd.toFixed(2)}</td>
-                            </tr>
-
                             {/* Total VES (Green highlight) */}
-                            {effectiveRate > 0 && (
-                                <tr style={styles.totalRow}>
-                                    <td style={{ ...styles.totalLabel, paddingTop: "12px" }}>TOTAL BS:</td>
-                                    <td style={{ ...styles.totalValue, paddingTop: "12px", fontSize: "20px", fontWeight: "800" }}>
-                                        Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(sale.total_amount_usd * effectiveRate)}
-                                    </td>
-                                </tr>
-                            )}
+                            <tr style={styles.totalRow}>
+                                <td style={{ ...styles.totalLabel, paddingTop: "12px" }}>TOTAL A PAGAR:</td>
+                                <td style={{ ...styles.totalValue, paddingTop: "12px", fontSize: "20px", fontWeight: "800" }}>
+                                    {formatBs(sale.total_amount_usd * effectiveRate)}
+                                </td>
+                            </tr>
                         </tbody>
                     </table>
 

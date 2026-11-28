@@ -536,7 +536,41 @@ export default function CampaignsPage() {
                                 </div>
                             </div>
 
-                            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                            {/* Mobile Customer Cards (< md) */}
+                            <div className="space-y-2.5 md:hidden">
+                                {isLoading ? (
+                                    <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900">Cargando lista de clientes...</div>
+                                ) : customers?.length === 0 ? (
+                                    <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900">No se encontraron clientes.</div>
+                                ) : (
+                                    customers?.map((customer) => {
+                                        const isContacted = contactedIds.has(customer.id);
+                                        return (
+                                            <div key={customer.id} className="flex items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
+                                                <div className="min-w-0">
+                                                    <div className="font-semibold text-sm text-gray-900 dark:text-white truncate">{customer.name}</div>
+                                                    <div className="flex flex-wrap items-center gap-2 mt-0.5 text-[11px] text-gray-400">
+                                                        <span className="flex items-center gap-0.5"><CreditCard className="w-3 h-3" /> {customer.cedula}</span>
+                                                        <span className="flex items-center gap-0.5"><Phone className="w-3 h-3" /> {customer.phone}</span>
+                                                    </div>
+                                                </div>
+                                                <button
+                                                    onClick={() => handleSend(customer)}
+                                                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer ${isContacted
+                                                        ? "bg-emerald-50 text-emerald-700 dark:bg-emerald-950/20 dark:text-emerald-400"
+                                                        : "bg-emerald-600 text-white"
+                                                    }`}
+                                                >
+                                                    {isContacted ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3 h-3" />}
+                                                    <span>{isContacted ? "Re-enviar" : "Enviar"}</span>
+                                                </button>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+
+                            <div className="hidden md:block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
                                         <thead className="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-300">
@@ -807,7 +841,48 @@ export default function CampaignsPage() {
                                 </div>
                             </div>
 
-                            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                            {/* Mobile Email Customer Cards (< md) */}
+                            <div className="space-y-2.5 md:hidden">
+                                {isLoading ? (
+                                    <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900">Cargando lista de clientes...</div>
+                                ) : customers?.length === 0 ? (
+                                    <div className="rounded-xl border border-gray-200 bg-white p-6 text-center text-xs text-gray-500 dark:border-gray-800 dark:bg-gray-900">No se encontraron clientes.</div>
+                                ) : (
+                                    customers?.map((customer) => {
+                                        const isSent = emailSentIds.has(customer.id);
+                                        return (
+                                            <div key={customer.id} className="flex items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white p-3 dark:border-gray-800 dark:bg-gray-900">
+                                                <div className="min-w-0">
+                                                    <div className="font-semibold text-sm text-gray-900 dark:text-white truncate">{customer.name}</div>
+                                                    {customer.email ? (
+                                                        <div className="text-[11px] text-gray-400 flex items-center gap-1 mt-0.5 truncate">
+                                                            <Mail className="w-3 h-3 shrink-0" />
+                                                            <span className="truncate">{customer.email}</span>
+                                                        </div>
+                                                    ) : (
+                                                        <div className="text-[10px] text-red-500 font-semibold flex items-center gap-1 mt-0.5">
+                                                            <AlertTriangle className="w-3 h-3 shrink-0" /> Sin correo registrado
+                                                        </div>
+                                                    )}
+                                                </div>
+                                                <button
+                                                    onClick={() => handleSendEmail(customer)}
+                                                    disabled={!customer.email}
+                                                    className={`shrink-0 inline-flex items-center gap-1 px-2.5 py-1.5 text-xs font-semibold rounded-lg cursor-pointer disabled:opacity-40 disabled:cursor-not-allowed ${isSent
+                                                        ? "bg-indigo-50 text-indigo-700 dark:bg-indigo-950/20 dark:text-indigo-400"
+                                                        : "bg-indigo-600 text-white"
+                                                    }`}
+                                                >
+                                                    {isSent ? <Check className="w-3.5 h-3.5" /> : <Send className="w-3 h-3" />}
+                                                    <span>{isSent ? "Re-enviar" : "Mail"}</span>
+                                                </button>
+                                            </div>
+                                        );
+                                    })
+                                )}
+                            </div>
+
+                            <div className="hidden md:block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
                                 <div className="overflow-x-auto">
                                     <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
                                         <thead className="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-300">

@@ -15,13 +15,12 @@ export interface CartItem {
     stock_quantity?: number;
     tax_rate: number;
     profit_margin: number;
-    priceBasis?: 'USD' | 'BCV' | 'USDT' | 'COP';
+    priceBasis?: 'USD' | 'BCV' | 'USDT';
 }
 
 export interface ExchangeRates {
     BCV: number;
     USDT: number;
-    COP: number;
 }
 
 export interface AddToCartResult {
@@ -41,7 +40,7 @@ export interface UpdateQuantityResult {
 interface SalesState {
     cart: CartItem[];
     rates: ExchangeRates;
-    displayCurrency: 'USD' | 'BCV' | 'USDT' | 'COP';
+    displayCurrency: 'USD' | 'BCV' | 'USDT';
     deliveryUSD: number;
 
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -67,7 +66,7 @@ export const useSalesStore = create<SalesState>()(
     persist(
         (set, get) => ({
             cart: [],
-            rates: { BCV: 0, USDT: 0, COP: 0 },
+            rates: { BCV: 0, USDT: 0 },
             displayCurrency: 'USD',
             deliveryUSD: 0,
 

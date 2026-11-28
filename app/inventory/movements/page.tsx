@@ -453,8 +453,58 @@ export default function InventoryMovementsPage() {
                 )}
             </div>
 
-            {/* ── Tabla de movimientos ────────────────────────────────────── */}
-            <div className="rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
+            {/* ── Cards móviles de movimientos (< md) ────────────────────── */}
+            <div className="space-y-3 md:hidden">
+                {isLoading ? (
+                    Array.from({ length: 4 }).map((_, i) => (
+                        <div key={i} className="h-24 rounded-2xl border border-gray-200 bg-white p-4 animate-pulse dark:border-gray-800 dark:bg-gray-900" />
+                    ))
+                ) : data?.movements?.length === 0 ? (
+                    <div className="rounded-2xl border border-gray-200 bg-white py-12 text-center dark:border-gray-800 dark:bg-gray-900">
+                        <PackageSearch className="h-10 w-10 text-gray-300 mx-auto mb-2" />
+                        <p className="text-sm text-gray-500 font-medium">No hay movimientos con los filtros seleccionados</p>
+                    </div>
+                ) : (
+                    data?.movements?.map((m) => {
+                        const style = TYPE_STYLES[m.type] ?? TYPE_STYLES.sale;
+                        const Icon = style.icon;
+                        const isIn = m.direction === "in";
+                        return (
+                            <div key={m.id} className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
+                                <div className="flex items-start justify-between gap-2">
+                                    <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold ${style.bg} ${style.color}`}>
+                                        <Icon className="h-3 w-3" />
+                                        {m.type_label}
+                                    </span>
+                                    <span className="text-[11px] text-gray-400">
+                                        {new Date(m.date).toLocaleString("es-VE", { dateStyle: "short", timeStyle: "short" })}
+                                    </span>
+                                </div>
+                                <div className="mt-2">
+                                    <div className="text-sm font-bold text-gray-900 dark:text-white leading-snug">{m.product_name}</div>
+                                    {m.product_barcode && <div className="text-xs text-gray-400">{m.product_barcode}</div>}
+                                    {m.notes && <div className="mt-1 text-xs text-gray-500 italic">Nota: {m.notes}</div>}
+                                </div>
+                                <div className="mt-2.5 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-xs dark:bg-gray-800/60">
+                                    <div>
+                                        <span className="font-mono font-bold text-indigo-600 dark:text-indigo-400">{m.reference_label}</span>
+                                        <span className="ml-2 text-gray-400">${m.unit_price_usd.toFixed(2)} c/u</span>
+                                    </div>
+                                    <div className="text-right">
+                                        <span className={`font-black text-sm ${isIn ? "text-green-600 dark:text-green-400" : "text-red-600 dark:text-red-400"}`}>
+                                            {isIn ? "+" : ""}{m.quantity_change}
+                                        </span>
+                                        <span className="ml-1.5 text-[11px] text-gray-400">({m.stock_before} → {m.stock_after})</span>
+                                    </div>
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* ── Tabla de movimientos (>= md) ────────────────────────────── */}
+            <div className="hidden md:block rounded-2xl bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-sm">
                         <thead>

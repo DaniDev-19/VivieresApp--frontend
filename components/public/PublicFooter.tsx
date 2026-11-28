@@ -21,9 +21,12 @@ import {
     DialogTrigger,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 export function PublicFooter() {
     const currentYear = new Date().getFullYear();
+    const { config } = useBusinessConfig();
+    const bizName = config.business_info.name || process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp";
 
     const teamItems = [
         <span key="1" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">DaniDev</span>,
@@ -173,7 +176,7 @@ export function PublicFooter() {
                 {/* Bottom Bar Comp */}
                 <div className="pt-10 border-t border-gray-200 dark:border-gray-800 flex flex-col md:flex-row items-center justify-between gap-6">
                     <p className="text-xs text-gray-400 text-center md:text-left">
-                        © {currentYear} {process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp"}. Todos los derechos reservados.
+                        © {currentYear} {bizName}. Todos los derechos reservados.
                     </p>
                     <div className="flex items-center gap-2 px-4 py-2 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-full border border-indigo-100/50 dark:border-indigo-900/20">
                         <span className="text-[10px] font-bold text-indigo-600/70 dark:text-indigo-400/70 uppercase">Hecho con</span>

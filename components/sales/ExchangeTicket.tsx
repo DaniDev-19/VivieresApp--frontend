@@ -9,6 +9,8 @@ import axios from "axios";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import type { Exchange } from "@/types";
+import { formatBs } from "@/lib/ticketFormat";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 interface ExchangeTicketProps {
     exchangeData: Exchange;
@@ -18,6 +20,8 @@ interface ExchangeTicketProps {
 }
 
 export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: ExchangeTicketProps) {
+    const { config } = useBusinessConfig();
+    const biz = config.business_info;
     const effectiveRate = rates?.BCV || 0;
 
     const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
@@ -40,7 +44,8 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
             const renderResponse = await axios.post("/api/render-ticket", {
                 type: "exchange",
                 exchangeData,
-                rates
+                rates,
+                businessConfig: biz,
             });
             const htmlContent = renderResponse.data.html;
             await api.post("/emails/send-custom", {
@@ -131,62 +136,81 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
             doc.line(MARGIN, yPos, pageWidth - MARGIN, yPos);
         };
 
-        const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP";
+        const businessName = biz.name || "VIVERES APP";
+        const businessAddress = biz.address || "Venezuela";
         const hTitle = centerText(businessName.toUpperCase(), y, is58mm ? 7.5 : 8, true);
         y += hTitle + 1;
-        centerText("CAMBIO", y, is58mm ? 8 : 9, true); y += 3.5;
-        const hDesc = centerText(process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\"", y, is58mm ? 5 : 5.5);
+        // NOTA SENIAT: Comprobante de cambio interno (no fiscal) hasta conectar imprenta digital autorizada.
+        centerText("COMPROBANTE DE CAMBIO", y, is58mm ? 7 : 8, true); y += 3.5;
+        const hDesc = centerText(biz.description || "\"Calidad y servicio a tu puerta\"", y, is58mm ? 5 : 5.5);
         y += hDesc + 1.1;
 
         drawDashedDivider(y);
         y += 2.5;
 
-        centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
-        centerText(`REF: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, is58mm ? 7 : 7.5, true); y += 3.5;
+        centerText(`RIF: ${biz.rif || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
+        const hAddr = centerText(`DIR: ${businessAddress}`, y, is58mm ? 5.5 : 6);
+        y += hAddr + 0.8;
+        centerText(`TEL: ${biz.phone || "0412-1234567"}`, y, is58mm ? 6.5 : 7, true); y += 3.5;
         drawDashedDivider(y);
         y += 3;
 
         const dateFormatted = `${new Date(exchangeData.created_at).toLocaleDateString('es-VE')} ${new Date(exchangeData.created_at).toLocaleTimeString('es-VE')}`;
-        rowText(`CAMBIO: #${exchangeData.id.toString().padStart(6, '0')}`, dateFormatted, y, is58mm ? 7 : 7.5, true); y += 3.5;
-        leftText(`VENTA ORIGINAL: #${exchangeData.sale_id.toString().padStart(6, '0')}`, y, 7, true); y += 3;
+        rowText(`CAMBIO: #CAM-${exchangeData.id.toString().padStart(6, '0')}`, dateFormatted, y, is58mm ? 6.8 : 7.2, true); y += 3.5;
+        leftText(`COMPROBANTE AFECTADO: #${exchangeData.sale_id.toString().padStart(6, '0')}`, y, 7, true); y += 3;
 
         if (exchangeData.reason) {
-            leftText(`MOTIVO: ${exchangeData.reason}`, y, 7); y += 3;
+            const hReason = leftText(`MOTIVO: ${exchangeData.reason}`, y, 7);
+            y += hReason + 1;
         }
 
         drawDashedDivider(y);
         y += 3;
+
+        const renderPDFItems = (items: typeof exchangeData.items_out) => {
+            items.forEach((item) => {
+                const unitPriceBs = item.unit_price_usd * effectiveRate;
+                const itemTotalBs = item.subtotal_usd * effectiveRate;
+
+                doc.setFont("courier", "normal");
+                doc.setFontSize(7.2);
+                const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, is58mm ? 27 : 35);
+                doc.text(splitName, MARGIN, y);
+                doc.text(item.quantity.toString(), is58mm ? 31.5 : 39.5, y);
+
+                const bsStr = formatBs(itemTotalBs);
+                const bsWidth = doc.getStringUnitWidth(bsStr) * 7.2 / doc.internal.scaleFactor;
+                doc.text(bsStr, pageWidth - MARGIN - bsWidth, y);
+
+                let lineHeight = splitName.length * (7.2 * 0.352778 * 1.15);
+                if (lineHeight < 3.2) lineHeight = 3.2;
+
+                doc.setFontSize(6);
+                doc.setFont("courier", "italic");
+                const subLine = item.barcode
+                    ? `P.U: ${formatBs(unitPriceBs)} | Cód: ${item.barcode}`
+                    : `P.U: ${formatBs(unitPriceBs)}`;
+                doc.text(subLine, MARGIN, y + lineHeight);
+                doc.setFont("courier", "normal");
+                lineHeight += 2.6;
+
+                y += lineHeight + 1.8;
+            });
+        };
 
         // Items Out
         centerText("DEVUELTOS POR CLIENTE", y, 7, true); y += 3.2;
         doc.setFont("courier", "bold");
         doc.setFontSize(7);
         doc.text("PRODUCTO", MARGIN, y);
-        doc.text("CNT", is58mm ? 33 : 42, y);
-        const subH1 = "SUBTOTAL";
+        doc.text("CNT", is58mm ? 30 : 38, y);
+        const subH1 = "TOTAL (Bs.)";
         const subH1W = doc.getStringUnitWidth(subH1) * 7 / doc.internal.scaleFactor;
         doc.text(subH1, pageWidth - MARGIN - subH1W, y);
         y += 1.5;
         drawDashedDivider(y);
         y += 3;
-
-        exchangeData.items_out.forEach((item) => {
-            doc.setFont("courier", "normal");
-            doc.setFontSize(7.5);
-            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, is58mm ? 29 : 38);
-            doc.text(splitName, MARGIN, y);
-            doc.text(item.quantity.toString(), is58mm ? 35 : 44, y);
-            const priceStr = `$${item.subtotal_usd.toFixed(2)}`;
-            const priceWidth = doc.getStringUnitWidth(priceStr) * 7.5 / doc.internal.scaleFactor;
-            doc.text(priceStr, pageWidth - MARGIN - priceWidth, y);
-            let lineHeight = splitName.length * (7.5 * 0.352778 * 1.15);
-            if (lineHeight < 3.2) lineHeight = 3.2;
-            const bsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}`;
-            const bsWidth = doc.getStringUnitWidth(bsStr) * 6.5 / doc.internal.scaleFactor;
-            doc.setFontSize(6.5);
-            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y + lineHeight);
-            y += lineHeight + 2.5;
-        });
+        renderPDFItems(exchangeData.items_out);
 
         drawDashedDivider(y);
         y += 3;
@@ -196,40 +220,21 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
         doc.setFont("courier", "bold");
         doc.setFontSize(7);
         doc.text("PRODUCTO", MARGIN, y);
-        doc.text("CNT", is58mm ? 33 : 42, y);
-        const subH2 = "SUBTOTAL";
+        doc.text("CNT", is58mm ? 30 : 38, y);
+        const subH2 = "TOTAL (Bs.)";
         const subH2W = doc.getStringUnitWidth(subH2) * 7 / doc.internal.scaleFactor;
         doc.text(subH2, pageWidth - MARGIN - subH2W, y);
         y += 1.5;
         drawDashedDivider(y);
         y += 3;
-
-        exchangeData.items_in.forEach((item) => {
-            doc.setFont("courier", "normal");
-            doc.setFontSize(7.5);
-            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, is58mm ? 29 : 38);
-            doc.text(splitName, MARGIN, y);
-            doc.text(item.quantity.toString(), is58mm ? 35 : 44, y);
-            const priceStr = `$${item.subtotal_usd.toFixed(2)}`;
-            const priceWidth = doc.getStringUnitWidth(priceStr) * 7.5 / doc.internal.scaleFactor;
-            doc.text(priceStr, pageWidth - MARGIN - priceWidth, y);
-            let lineHeight = splitName.length * (7.5 * 0.352778 * 1.15);
-            if (lineHeight < 3.2) lineHeight = 3.2;
-            const bsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}`;
-            const bsWidth = doc.getStringUnitWidth(bsStr) * 6.5 / doc.internal.scaleFactor;
-            doc.setFontSize(6.5);
-            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y + lineHeight);
-            y += lineHeight + 2.5;
-        });
+        renderPDFItems(exchangeData.items_in);
 
         drawDashedDivider(y);
         y += 3;
 
         const diffLabel = exchangeData.total_difference_usd >= 0 ? "DIF. A FAVOR:" : "DIF. A PAGAR:";
-        rowText(diffLabel, `$${Math.abs(exchangeData.total_difference_usd).toFixed(2)}`, y, 8.5, true); y += 3.8;
-
-        const diffBsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(Math.abs(exchangeData.total_difference_usd) * effectiveRate)}`;
-        rightText(diffBsStr, y, 7.5, true); y += 4.5;
+        const hDiff = rowText(diffLabel, formatBs(Math.abs(exchangeData.total_difference_usd) * effectiveRate), y, 8, true);
+        y += hDiff + 2.5;
 
         if (exchangeData.payment_method && exchangeData.total_difference_usd > 0) {
             leftText("PAGADO CON:", y, 7, true); y += 3;
@@ -262,6 +267,7 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
         drawDashedDivider(y);
         y += 2.5;
         centerText("¡GRACIAS POR SU PREFERENCIA!", y, 7.5, true); y += 3.5;
+        // NOTA SENIAT: Documento no fiscal - Control interno.
         doc.setFont("courier", "italic");
         centerText("Powered by ViveresApp", y, is58mm ? 5.5 : 6.5); y += 2.5;
 
@@ -329,11 +335,13 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                 <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar px-4 py-3 bg-neutral-50/50">
                     <div className="ticket-body mx-auto max-w-65 flex flex-col items-center text-center font-mono text-[10px] text-black leading-tight bg-white p-3 border border-gray-200 rounded shadow-sm">
                         <div className="mb-1.5 w-full">
-                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
-                            <h3 className="text-xs font-bold uppercase text-amber-600 mb-0.5">CAMBIO</h3>
-                            <p className="text-[9px] text-gray-500 italic mb-1.5">{process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\""}</p>
-                            <div className="border-y border-dashed border-gray-400 py-0.5 uppercase font-bold text-[8.5px]">
-                                RIF: {process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"} <br /> REF: {process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}
+                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{biz.name || "Víveres App"}</h2>
+                            <h3 className="text-xs font-bold uppercase text-amber-600 mb-0.5">COMPROBANTE DE CAMBIO</h3>
+                            <p className="text-[9px] text-gray-500 italic mb-1.5">{biz.description || "\"Calidad y servicio a tu puerta\""}</p>
+                            <div className="border-y border-dashed border-gray-400 py-1 uppercase text-[8px] space-y-0.5">
+                                <div className="font-bold">RIF: {biz.rif || "J-12345678-9"}</div>
+                                <div className="text-[7.5px] font-normal text-gray-700 leading-tight">DIR: {biz.address || "Venezuela"}</div>
+                                <div className="font-bold">TEL: {biz.phone || "0412-1234567"}</div>
                             </div>
                         </div>
 
@@ -343,7 +351,7 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                         </div>
 
                         <div className="w-full bg-amber-50 border border-amber-200 rounded p-1 mb-1.5 text-left">
-                            <div className="text-[8.5px] font-bold">VENTA ORIGINAL: #{exchangeData.sale_id.toString().padStart(6, '0')}</div>
+                            <div className="text-[8.5px] font-bold">COMPROBANTE AFECTADO: #{exchangeData.sale_id.toString().padStart(6, '0')}</div>
                         </div>
 
                         {exchangeData.reason && (
@@ -358,22 +366,18 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                             <div className="flex w-full text-[8.5px] font-bold border-b border-gray-300 mb-1 pb-0.5">
                                 <span className="w-[50%] text-left">PRODUCTO</span>
                                 <span className="w-[15%] text-center">CNT</span>
-                                <span className="w-[35%] text-right">SUBTOTAL</span>
+                                <span className="w-[35%] text-right">TOTAL (Bs.)</span>
                             </div>
                             {exchangeData.items_out.map((item, idx) => (
                                 <div key={idx} className="flex flex-col w-full py-0.5 text-[9px] border-b border-dotted border-gray-200 last:border-0">
                                     <div className="flex w-full justify-between items-start">
                                         <span className="w-[50%] text-left wrap-break-word pr-1 font-medium leading-tight">{item.product_name || `Item #${item.product_id}`}</span>
                                         <span className="w-[15%] text-center">{item.quantity}</span>
-                                        <span className="w-[35%] text-right font-bold">${item.subtotal_usd.toFixed(2)}</span>
+                                        <span className="w-[35%] text-right font-bold">{formatBs(item.subtotal_usd * effectiveRate)}</span>
                                     </div>
-                                    {item.barcode && (
-                                        <div className="flex w-full justify-between">
-                                            <span className="text-left text-[7.5px] italic text-gray-500">Cód: {item.barcode}</span>
-                                        </div>
-                                    )}
-                                    <div className="flex w-full justify-end">
-                                        <span className="text-[7.5px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}</span>
+                                    <div className="flex w-full justify-between text-[7.5px] italic text-gray-500">
+                                        <span>P.U: {formatBs(item.unit_price_usd * effectiveRate)}</span>
+                                        {item.barcode && <span>Cód: {item.barcode}</span>}
                                     </div>
                                 </div>
                             ))}
@@ -384,39 +388,30 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                             <div className="flex w-full text-[8.5px] font-bold border-b border-gray-300 mb-1 pb-0.5">
                                 <span className="w-[50%] text-left">PRODUCTO</span>
                                 <span className="w-[15%] text-center">CNT</span>
-                                <span className="w-[35%] text-right">SUBTOTAL</span>
+                                <span className="w-[35%] text-right">TOTAL (Bs.)</span>
                             </div>
                             {exchangeData.items_in.map((item, idx) => (
                                 <div key={idx} className="flex flex-col w-full py-0.5 text-[9px] border-b border-dotted border-gray-200 last:border-0">
                                     <div className="flex w-full justify-between items-start">
                                         <span className="w-[50%] text-left wrap-break-word pr-1 font-medium leading-tight">{item.product_name || `Item #${item.product_id}`}</span>
                                         <span className="w-[15%] text-center">{item.quantity}</span>
-                                        <span className="w-[35%] text-right font-bold">${item.subtotal_usd.toFixed(2)}</span>
+                                        <span className="w-[35%] text-right font-bold">{formatBs(item.subtotal_usd * effectiveRate)}</span>
                                     </div>
-                                    {item.barcode && (
-                                        <div className="flex w-full justify-between">
-                                            <span className="text-left text-[7.5px] italic text-gray-500">Cód: {item.barcode}</span>
-                                        </div>
-                                    )}
-                                    <div className="flex w-full justify-end">
-                                        <span className="text-[7.5px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}</span>
+                                    <div className="flex w-full justify-between text-[7.5px] italic text-gray-500">
+                                        <span>P.U: {formatBs(item.unit_price_usd * effectiveRate)}</span>
+                                        {item.barcode && <span>Cód: {item.barcode}</span>}
                                     </div>
                                 </div>
                             ))}
                         </div>
 
                         <div className="w-full flex justify-between items-center mt-1 border-t-2 border-amber-400 pt-1.5">
-                            <span className={`text-[10px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'} uppercase`}>
+                            <span className={`text-[9.5px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'} uppercase`}>
                                 {exchangeData.total_difference_usd >= 0 ? 'DIF. A FAVOR:' : 'DIF. A PAGAR:'}
                             </span>
-                            <div className="text-right">
-                                <span className={`block text-[12px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'}`}>
-                                    ${Math.abs(exchangeData.total_difference_usd).toFixed(2)}
-                                </span>
-                                <span className="block text-[8.5px] font-bold text-gray-700">
-                                    Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(Math.abs(exchangeData.total_difference_usd) * effectiveRate)}
-                                </span>
-                            </div>
+                            <span className={`text-[11px] font-black ${exchangeData.total_difference_usd >= 0 ? 'text-green-600' : 'text-red-600'}`}>
+                                {formatBs(Math.abs(exchangeData.total_difference_usd) * effectiveRate)}
+                            </span>
                         </div>
 
                         {exchangeData.payment_method && exchangeData.total_difference_usd > 0 && (
@@ -442,8 +437,9 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                                     value={JSON.stringify({
                                         id: exchangeData.id,
                                         type: 'exchange',
-                                        sale_id: exchangeData.sale_id,
-                                        difference: exchangeData.total_difference_usd,
+                                        rif: biz.rif || "",
+                                        factura_afectada: `#${exchangeData.sale_id.toString().padStart(6, '0')}`,
+                                        diferencia: formatBs(Math.abs(exchangeData.total_difference_usd) * effectiveRate),
                                         date: exchangeData.created_at
                                     })}
                                     size={70}
@@ -451,6 +447,7 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                                 />
                                 <p className="text-[7.5px] text-gray-400 mt-0.5">Escanea para verificar</p>
                                 <p className="text-[6.5px] text-gray-400 mt-1 font-bold uppercase tracking-wider">¡Gracias por su preferencia!</p>
+                                {/* NOTA SENIAT: Documento no fiscal · Control interno */}
                                 <p className="text-[6px] text-gray-300 mt-1 font-semibold uppercase tracking-widest">Powered by ViveresApp</p>
                             </div>
                         </div>

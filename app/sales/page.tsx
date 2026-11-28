@@ -84,7 +84,6 @@ const paymentMethodConfig: Record<string, { label: string; className: string }> 
     Cashea: { label: "Cashea", className: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400" },
     Zinli: { label: "Zinli", className: "bg-pink-100 text-pink-800 dark:bg-pink-900/30 dark:text-pink-400" },
     Paypal: { label: "Paypal", className: "bg-sky-100 text-sky-800 dark:bg-sky-900/30 dark:text-sky-400" },
-    Efectivo_COP: { label: "Efectivo COP", className: "bg-teal-100 text-teal-800 dark:bg-teal-900/30 dark:text-teal-400" },
     Other: { label: "Otro", className: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400" },
 };
 
@@ -105,7 +104,7 @@ export default function SalesPage() {
     const [selectedReturn, setSelectedReturn] = useState<Return | null>(null);
     const [selectedExchange, setSelectedExchange] = useState<Exchange | null>(null);
     const [historySaleId, setHistorySaleId] = useState<number | null>(null);
-    const [rates, setRates] = useState<any>({ BCV: 0, USDT: 0, COP: 0 });
+    const [rates, setRates] = useState<any>({ BCV: 0, USDT: 0 });
     const queryClient = useQueryClient();
 
 
@@ -113,7 +112,7 @@ export default function SalesPage() {
         queryKey: ["latest-rates-sales"],
         queryFn: async () => {
             const { data } = await api.get("/rates/");
-            const ratesObj: any = { BCV: 0, USDT: 0, COP: 0 };
+            const ratesObj: any = { BCV: 0, USDT: 0 };
             data.reverse().forEach((r: any) => { ratesObj[r.currency] = r.rate; });
             setRates(ratesObj);
             return ratesObj;
@@ -288,7 +287,6 @@ export default function SalesPage() {
                             <SelectItem value="Cashea" className="cursor-pointer">Cashea</SelectItem>
                             <SelectItem value="Zinli" className="cursor-pointer">Zinli</SelectItem>
                             <SelectItem value="Paypal" className="cursor-pointer">Paypal</SelectItem>
-                            <SelectItem value="Efectivo_COP" className="cursor-pointer">Efectivo COP</SelectItem>
                         </SelectContent>
                     </Select>
                 </div>
@@ -315,8 +313,115 @@ export default function SalesPage() {
             </div>
 
 
-            {/* Sales Table */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            {/* Mobile Sales Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+                {isLoading ? (
+                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        Cargando ventas...
+                    </div>
+                ) : sales?.length === 0 ? (
+                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        No hay ventas registradas.
+                    </div>
+                ) : (
+                    sales?.map((sale) => {
+                        const st = statusConfig[sale.status] || statusConfig.pending;
+                        const canAct = canReturnOrExchange(sale);
+                        const hasNet = (sale as any).net_amount_usd !== undefined && (sale as any).net_amount_usd !== sale.total_amount_usd;
+                        return (
+                            <div key={sale.id} className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
+                                <div className="flex items-start justify-between gap-2">
+                                    <div>
+                                        <span className="text-sm font-bold text-gray-900 dark:text-white">
+                                            #{sale.id.toString().padStart(6, '0')}
+                                        </span>
+                                        <div className="mt-0.5 flex items-center gap-2 text-xs text-gray-500">
+                                            <span className="inline-flex items-center gap-1">
+                                                <Calendar className="h-3.5 w-3.5" />
+                                                {new Date(sale.created_at).toLocaleDateString('es-VE')}
+                                            </span>
+                                            <span>·</span>
+                                            <span className="inline-flex items-center gap-1">
+                                                <Package className="h-3.5 w-3.5" />
+                                                {sale.items?.length || 0} ítems
+                                            </span>
+                                        </div>
+                                    </div>
+                                    <span className={`inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${st.className}`}>
+                                        {st.label}
+                                    </span>
+                                </div>
+
+                                <div className="mt-2.5 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 dark:bg-gray-800/60">
+                                    <div className="flex flex-wrap gap-1">
+                                        {sale.payments && sale.payments.length > 0 ? (
+                                            sale.payments.map((p, idx) => {
+                                                const config = paymentMethodConfig[p.method] || { label: p.method?.replace('_', ' '), className: "bg-gray-100 text-gray-800 dark:bg-gray-900/30 dark:text-gray-400" };
+                                                return (
+                                                    <span key={idx} className={`inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium ${config.className}`}>
+                                                        {config.label}
+                                                    </span>
+                                                );
+                                            })
+                                        ) : (
+                                            <span className="text-xs text-gray-400">-</span>
+                                        )}
+                                    </div>
+                                    <div className="text-right">
+                                        <span className={`block text-sm font-bold ${hasNet ? 'text-gray-400 line-through text-xs' : 'text-indigo-600 dark:text-indigo-400'}`}>
+                                            ${sale.total_amount_usd.toFixed(2)}
+                                        </span>
+                                        {hasNet && (
+                                            <span className="block text-sm font-bold text-indigo-600 dark:text-indigo-400">
+                                                ${(sale as any).net_amount_usd.toFixed(2)} <span className="text-[10px] font-normal uppercase text-gray-500">Neto</span>
+                                            </span>
+                                        )}
+                                    </div>
+                                </div>
+
+                                <div className="mt-2.5 flex flex-wrap items-center justify-end gap-1 border-t border-gray-100 pt-2 dark:border-gray-800">
+                                    {canAct ? (
+                                        <>
+                                            <button onClick={() => setSelectedSale(sale)} className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:text-gray-400" title="Ver Ticket">
+                                                <Eye className="h-4 w-4" />
+                                            </button>
+                                            <button onClick={() => setSelectedInvoice(sale)} className="cursor-pointer rounded-lg p-2 text-indigo-500 hover:bg-indigo-100 dark:text-indigo-400" title="Factura Formal">
+                                                <FileText className="h-4 w-4" />
+                                            </button>
+                                            <Link href={`/sales/facturero?saleId=${sale.id}`} className="cursor-pointer rounded-lg p-2 text-purple-500 hover:bg-purple-100 dark:text-purple-400 inline-flex items-center" title="Facturero">
+                                                <Palette className="h-4 w-4" />
+                                            </Link>
+                                            <button onClick={() => setHistorySaleId(sale.id)} className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:text-gray-400" title="Historial">
+                                                <History className="h-4 w-4" />
+                                            </button>
+                                            <button onClick={() => setReturnModalSale(sale)} className="cursor-pointer rounded-lg p-2 text-red-500 hover:bg-red-50 dark:text-red-400" title="Devolución">
+                                                <RotateCcw className="h-4 w-4" />
+                                            </button>
+                                            <button onClick={() => setExchangeModalSale(sale)} className="cursor-pointer rounded-lg p-2 text-amber-500 hover:bg-amber-50 dark:text-amber-400" title="Cambio">
+                                                <RefreshCw className="h-4 w-4" />
+                                            </button>
+                                            <button onClick={() => handleDeleteClick(sale.id)} className="cursor-pointer rounded-lg p-2 text-red-500 hover:bg-red-50 dark:text-red-400" title="Eliminar Venta">
+                                                <Trash2 className="h-4 w-4" />
+                                            </button>
+                                        </>
+                                    ) : (
+                                        <button
+                                            onClick={() => setHistorySaleId(sale.id)}
+                                            className={`cursor-pointer rounded-lg p-2 ${sale.status === "returned" || sale.status === "partially_returned" ? "text-red-500" : "text-amber-500"}`}
+                                            title={sale.status === "returned" || sale.status === "partially_returned" ? "Ver Devolución" : "Ver Cambio"}
+                                        >
+                                            {sale.status === "returned" || sale.status === "partially_returned" ? <RotateCcw className="h-4 w-4" /> : <RefreshCw className="h-4 w-4" />}
+                                        </button>
+                                    )}
+                                </div>
+                            </div>
+                        );
+                    })
+                )}
+            </div>
+
+            {/* Desktop Sales Table (>= md) */}
+            <div className="hidden md:block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
                         <thead className="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-300">

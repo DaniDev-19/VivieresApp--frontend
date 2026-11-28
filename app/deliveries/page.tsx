@@ -482,7 +482,112 @@ export default function DeliveriesPage() {
                     </p>
                 </div>
             ) : (
-                <div className="overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                <>
+                    {/* Mobile Cards (< md) */}
+                    <div className="space-y-3 md:hidden">
+                        {filteredDeliveries.map((delivery: any) => {
+                            const statusColors: any = {
+                                pending: "bg-yellow-50 text-yellow-700 border-yellow-200 dark:bg-yellow-900/20 dark:text-yellow-400 dark:border-yellow-900/30",
+                                in_transit: "bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/20 dark:text-blue-400 dark:border-blue-900/30",
+                                completed: "bg-green-50 text-green-700 border-green-200 dark:bg-green-900/20 dark:text-green-400 dark:border-green-900/30",
+                                cancelled: "bg-red-50 text-red-700 border-red-200 dark:bg-red-900/20 dark:text-red-400 dark:border-red-900/30"
+                            };
+                            const statusLabels: any = {
+                                pending: "Pendiente",
+                                in_transit: "En Ruta",
+                                completed: "Completado",
+                                cancelled: "Cancelado"
+                            };
+                            return (
+                                <div key={delivery.id} className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
+                                    <div className="flex items-start justify-between gap-2">
+                                        <div className="min-w-0">
+                                            <div className="font-bold text-sm text-gray-900 dark:text-white">{delivery.description}</div>
+                                            {delivery.sale_id && (
+                                                <div className="text-xs text-indigo-600 dark:text-indigo-400 mt-0.5 font-medium">
+                                                    Venta Asociada: #{delivery.sale_id}
+                                                </div>
+                                            )}
+                                        </div>
+                                        <span className={`shrink-0 inline-flex items-center rounded-full border px-2 py-0.5 text-[11px] font-semibold ${statusColors[delivery.status]}`}>
+                                            {statusLabels[delivery.status]}
+                                        </span>
+                                    </div>
+
+                                    {delivery.address && (
+                                        <div className="mt-2 flex items-start gap-1.5 text-xs text-gray-600 dark:text-gray-300">
+                                            <MapPin className="h-3.5 w-3.5 text-gray-400 mt-0.5 shrink-0" />
+                                            <span>{delivery.address}</span>
+                                        </div>
+                                    )}
+
+                                    <div className="mt-2.5 flex items-center justify-between rounded-xl bg-gray-50 px-3 py-2 text-xs dark:bg-gray-800/60">
+                                        <div className="space-y-0.5">
+                                            <div className="flex items-center gap-1 font-medium text-gray-800 dark:text-gray-200">
+                                                <Truck className="h-3.5 w-3.5 text-indigo-500 shrink-0" />
+                                                <span>{delivery.provider?.name || "Sin Proveedor"}</span>
+                                            </div>
+                                            <div className="flex items-center gap-1 text-[11px] text-gray-500">
+                                                <UserIcon className="h-3 w-3 text-emerald-500 shrink-0" />
+                                                <span>{delivery.delivery_user?.username || "Sin Repartidor"}</span>
+                                            </div>
+                                        </div>
+                                        <div className="text-right font-bold text-gray-900 dark:text-white">
+                                            {delivery.cost_usd !== null && delivery.cost_usd !== undefined ? `$${delivery.cost_usd.toFixed(2)}` : <span className="text-gray-400 font-normal">Opcional</span>}
+                                        </div>
+                                    </div>
+
+                                    <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2 dark:border-gray-800">
+                                        <span className="text-[11px] text-gray-400">
+                                            {new Date(delivery.created_at).toLocaleDateString("es-VE")}
+                                        </span>
+                                        <div className="flex items-center gap-1">
+                                            <button onClick={() => { setDetailDelivery(delivery); setShowDetailModal(true); }} title="Ver detalle" className="p-1.5 text-gray-500 hover:text-indigo-600 rounded-lg cursor-pointer">
+                                                <Eye className="h-4 w-4" />
+                                            </button>
+                                            {!isAdminOrWorker && delivery.status !== "completed" && delivery.status !== "cancelled" && (
+                                                <button
+                                                    onClick={() => {
+                                                        const nextStatus = delivery.status === "pending" ? "in_transit" : "completed";
+                                                        if (nextStatus === "completed") handleOpenCompleteModal(delivery);
+                                                        else updateStatusMutation.mutate({ id: delivery.id, status: nextStatus });
+                                                    }}
+                                                    className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2.5 py-1 text-xs font-medium text-indigo-700 cursor-pointer"
+                                                >
+                                                    {delivery.status === "pending" ? "Iniciar Ruta" : "Completar"}
+                                                </button>
+                                            )}
+                                            {isAdminOrWorker && (
+                                                <>
+                                                    {delivery.status === "pending" && (
+                                                        <button onClick={() => updateStatusMutation.mutate({ id: delivery.id, status: "in_transit" })} title="En Ruta" className="p-1.5 text-blue-500 rounded-lg cursor-pointer">
+                                                            <Truck className="h-4 w-4" />
+                                                        </button>
+                                                    )}
+                                                    {(delivery.status === "pending" || delivery.status === "in_transit") && (
+                                                        <button onClick={() => handleOpenCompleteModal(delivery)} title="Completar" className="p-1.5 text-green-500 rounded-lg cursor-pointer">
+                                                            <Check className="h-4 w-4" />
+                                                        </button>
+                                                    )}
+                                                    {delivery.status !== "completed" && (
+                                                        <button onClick={() => handleEdit(delivery)} title="Editar" className="p-1.5 text-gray-500 hover:text-indigo-600 rounded-lg cursor-pointer">
+                                                            <Edit2 className="h-4 w-4" />
+                                                        </button>
+                                                    )}
+                                                    <button onClick={() => { setDeliveryToDelete(delivery); setShowDeleteModal(true); }} title="Eliminar" className="p-1.5 text-gray-500 hover:text-red-600 rounded-lg cursor-pointer">
+                                                        <Trash2 className="h-4 w-4" />
+                                                    </button>
+                                                </>
+                                            )}
+                                        </div>
+                                    </div>
+                                </div>
+                            );
+                        })}
+                    </div>
+
+                    {/* Desktop Table (>= md) */}
+                    <div className="hidden md:block overflow-x-auto rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
                     <table className="w-full border-collapse text-left text-sm text-gray-500 dark:text-gray-400">
                         <thead className="bg-gray-50 text-xs font-semibold uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-300 border-b border-gray-200 dark:border-gray-800">
                             <tr>
@@ -664,6 +769,7 @@ export default function DeliveriesPage() {
                         </tbody>
                     </table>
                 </div>
+                </>
             )}
 
             {/* Create/Edit Modal */}

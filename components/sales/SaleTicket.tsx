@@ -8,6 +8,8 @@ import { jsPDF } from "jspdf";
 import axios from "axios";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import { formatBs, getPaymentAmountBs } from "@/lib/ticketFormat";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 interface SaleTicketProps {
     sale: {
@@ -28,6 +30,8 @@ interface SaleTicketProps {
 }
 
 export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
+    const { config } = useBusinessConfig();
+    const biz = config.business_info;
     const effectiveRate = sale.payments?.find(p => p.currency === 'VES')?.exchange_rate || rates?.BCV || 0;
 
     const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
@@ -52,7 +56,8 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
             // 1. Render HTML on Next.js frontend local api
             const renderResponse = await axios.post("/api/render-ticket", {
                 sale,
-                rates
+                rates,
+                businessConfig: biz,
             });
 
             const htmlContent = renderResponse.data.html;
@@ -156,41 +161,43 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
 
         // --- CONTENIDO DEL PDF ---
 
-        // 1. Header
-        const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP";
+        // 1. Header (Datos del Emisor - SENIAT)
+        const businessName = biz.name || "VIVERES APP";
+        const businessAddress = biz.address || "Venezuela";
         const hTitle = centerText(businessName.toUpperCase(), y, is58mm ? 7.5 : 8, true);
         y += hTitle + 1;
-        const hDesc = centerText(process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\"", y, is58mm ? 5 : 5.5);
+        const hDesc = centerText(biz.description || "\"Calidad y servicio a tu puerta\"", y, is58mm ? 5 : 5.5);
         y += hDesc + 1.1;
 
         drawDashedDivider(y);
         y += 2.5;
 
-        centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
-        centerText(`REF: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, is58mm ? 7 : 7.5, true); y += 3.5;
+        centerText(`RIF: ${biz.rif || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
+        const hAddr = centerText(`DIR: ${businessAddress}`, y, is58mm ? 5.5 : 6);
+        y += hAddr + 0.8;
+        centerText(`TEL: ${biz.phone || "0412-1234567"}`, y, is58mm ? 6.5 : 7, true); y += 3.5;
         drawDashedDivider(y);
         y += 3;
 
-        // 2. Info Venta
+        // NOTA SENIAT: Este comprobante es de control interno (no fiscal) hasta conectar con imprenta digital o máquina fiscal homologada.
+        centerText("COMPROBANTE DE VENTA", y, is58mm ? 6.5 : 7, true); y += 3.2;
         const dateFormatted = `${new Date(sale.created_at).toLocaleDateString('es-VE')} ${new Date(sale.created_at).toLocaleTimeString('es-VE')}`;
-        rowText(`FACTURA: #${sale.id.toString().padStart(6, '0')}`, dateFormatted, y, is58mm ? 7 : 7.5, true);
+        rowText(`RECIBO: #${sale.id.toString().padStart(6, '0')}`, dateFormatted, y, is58mm ? 7 : 7.5, true);
         y += 3.8;
 
-        // Datos Cliente si existen
-        if (sale.customer_name || sale.customer_cedula) {
-            leftText("CLIENTE:", y, 7, true); y += 3;
-            if (sale.customer_name) { leftText(sale.customer_name.substring(0, is58mm ? 26 : 35), y, 7); y += 3; }
-            if (sale.customer_cedula) { leftText(`CI: ${sale.customer_cedula}`, y, 7); y += 3; }
-            drawDashedDivider(y);
-            y += 3;
-        }
+        // Datos del Adquirente / Cliente (SENIAT)
+        leftText("DATOS DEL CLIENTE:", y, 7, true); y += 3;
+        leftText(`NOMBRE: ${(sale.customer_name || "CONTADO / CLIENTE GENERAL").substring(0, is58mm ? 24 : 32)}`, y, 6.8); y += 3;
+        leftText(`CI / RIF: ${sale.customer_cedula || "N/A"}`, y, 6.8); y += 3;
+        drawDashedDivider(y);
+        y += 3;
 
         // 3. Tabla de Productos
         doc.setFont("courier", "bold");
         doc.setFontSize(7);
         doc.text("DESCRIPCION", MARGIN, y);
-        doc.text("CNT", is58mm ? 33 : 42, y);
-        const totalHead = "TOTAL";
+        doc.text("CNT", is58mm ? 30 : 38, y);
+        const totalHead = "TOTAL (Bs.)";
         const totalHeadW = doc.getStringUnitWidth(totalHead) * 7 / doc.internal.scaleFactor;
         doc.text(totalHead, pageWidth - MARGIN - totalHeadW, y);
         y += 1.5;
@@ -198,80 +205,77 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
         y += 3;
 
         sale.items.forEach((item) => {
-            const itemTotal = item.quantity * item.unit_price_usd;
-            const itemTotalBs = itemTotal * effectiveRate;
+            const unitPriceBs = item.unit_price_usd * effectiveRate;
+            const itemTotalBs = item.quantity * unitPriceBs;
 
             doc.setFont("courier", "normal");
-            doc.setFontSize(7.5);
+            doc.setFontSize(7.2);
 
-            // Ancho para el nombre: 38mm (80mm) o 29mm (58mm)
-            const splitName = doc.splitTextToSize(item.name || `Item #${item.product_id}`, is58mm ? 29 : 38);
+            const splitName = doc.splitTextToSize(item.name || `Item #${item.product_id}`, is58mm ? 27 : 35);
             doc.text(splitName, MARGIN, y);
-            doc.text(item.quantity.toString(), is58mm ? 35 : 44, y);
+            doc.text(item.quantity.toString(), is58mm ? 31.5 : 39.5, y);
 
-            const priceStr = `$${itemTotal.toFixed(2)}`;
-            const priceWidth = doc.getStringUnitWidth(priceStr) * 7.5 / doc.internal.scaleFactor;
-            doc.text(priceStr, pageWidth - MARGIN - priceWidth, y);
+            const bsStr = formatBs(itemTotalBs);
+            const bsWidth = doc.getStringUnitWidth(bsStr) * 7.2 / doc.internal.scaleFactor;
+            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y);
 
-            let lineHeight = splitName.length * (7.5 * 0.352778 * 1.15);
+            let lineHeight = splitName.length * (7.2 * 0.352778 * 1.15);
             if (lineHeight < 3.2) lineHeight = 3.2;
 
+            doc.setFontSize(6);
+            doc.setFont("courier", "italic");
             const productCode = item.code || item.barcode;
-            if (productCode) {
-                doc.setFontSize(6);
-                doc.setFont("courier", "italic");
-                doc.text(`Código: ${productCode}`, MARGIN, y + lineHeight);
-                doc.setFont("courier", "normal");
-                lineHeight += 2.5;
-            }
+            const subLine = productCode
+                ? `P.U: ${formatBs(unitPriceBs)} | Cód: ${productCode}`
+                : `P.U: ${formatBs(unitPriceBs)}`;
+            doc.text(subLine, MARGIN, y + lineHeight);
+            doc.setFont("courier", "normal");
+            lineHeight += 2.6;
 
-            doc.setFontSize(6.5);
-            const bsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(itemTotalBs)}`;
-            const bsWidth = doc.getStringUnitWidth(bsStr) * 6.5 / doc.internal.scaleFactor;
-            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y + (productCode ? lineHeight - 2.5 : lineHeight));
-
-            y += lineHeight + 2.5;
+            y += lineHeight + 1.8;
         });
 
         drawDashedDivider(y);
         y += 3;
 
-        // 4. Totales
+        // 4. Totales (Solo Bolívares - SENIAT)
         const subtotal = sale.total_amount_usd - (sale.total_tax_usd || 0) - (sale.delivery_amount_usd || 0);
         const subtotalBs = subtotal * effectiveRate;
+        const hasTax = Boolean(sale.total_tax_usd && sale.total_tax_usd > 0);
+        const taxBs = (sale.total_tax_usd || 0) * effectiveRate;
+        const deliveryBs = (sale.delivery_amount_usd || 0) * effectiveRate;
+        const totalBs = sale.total_amount_usd * effectiveRate;
 
-        rowText("SUBTOTAL:", `$${subtotal.toFixed(2)}`, y, 7.5, true); y += 2.8;
-        const subBsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(subtotalBs)}`;
-        rightText(subBsStr, y, 6.5); y += 3.2;
-
-        if (sale.total_tax_usd && sale.total_tax_usd > 0) {
-            rowText("IVA:", `$${sale.total_tax_usd.toFixed(2)}`, y, 7.5, true); y += 2.8;
-            const taxBsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(sale.total_tax_usd * effectiveRate)}`;
-            rightText(taxBsStr, y, 6.5); y += 3.2;
+        if (hasTax) {
+            const hSub = rowText("BASE IMPONIBLE:", formatBs(subtotalBs), y, 7.2, true);
+            y += hSub + 1.5;
+            const hIva = rowText("IVA (16%):", formatBs(taxBs), y, 7.2, true);
+            y += hIva + 1.5;
+        } else {
+            const hEx = rowText("MONTO EXENTO (E):", formatBs(subtotalBs), y, 7.2, true);
+            y += hEx + 1.5;
+            const hIva = rowText("IVA (16%):", formatBs(0), y, 7.2, true);
+            y += hIva + 1.5;
         }
 
         if (sale.delivery_amount_usd && sale.delivery_amount_usd > 0) {
-            rowText("DELIVERY:", `$${sale.delivery_amount_usd.toFixed(2)}`, y, 7.5, true); y += 2.8;
-            const delBsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(sale.delivery_amount_usd * effectiveRate)}`;
-            rightText(delBsStr, y, 6.5); y += 3.2;
+            const hDel = rowText("DELIVERY:", formatBs(deliveryBs), y, 7.2, true);
+            y += hDel + 1.5;
         }
 
         drawDashedDivider(y);
         y += 3;
 
-        rowText("TOTAL:", `$${sale.total_amount_usd.toFixed(2)}`, y, 9, true); y += 3.8;
-        const totalBsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(sale.total_amount_usd * effectiveRate)}`;
-        rightText(totalBsStr, y, 7.5, true); y += 4.5;
+        const hTot = rowText("TOTAL A PAGAR:", formatBs(totalBs), y, 8.2, true);
+        y += hTot + 2.2;
 
-        // 5. Pagos
+        // 5. Pagos (Convertidos a Bs.)
         drawDashedDivider(y);
         y += 2.5;
         leftText("METODOS DE PAGO:", y, 7, true); y += 3;
         sale.payments.forEach(p => {
-            const amountStr = p.currency === 'VES' ?
-                `Bs. ${new Intl.NumberFormat('es-VE').format(p.amount)}` :
-                `$${p.amount.toFixed(2)}`;
-            rowText(p.method.replace('_', ' '), amountStr, y, 7); y += 3;
+            const amountBs = getPaymentAmountBs(p, effectiveRate);
+            rowText(p.method.replace('_', ' ').toUpperCase(), formatBs(amountBs), y, 7); y += 3;
         });
 
         // 6. Códigos (Medidas compactas para no alargar el papel)
@@ -302,7 +306,8 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
         drawDashedDivider(y);
         y += 2.8;
         centerText("¡GRACIAS POR SU COMPRA!", y, 7.5, true); y += 3.5;
-        centerText("No se aceptan devoluciones despues de 24h", y, is58mm ? 5.5 : 6); y += 3;
+        // centerText("No se aceptan devoluciones despues de 24h", y, is58mm ? 5.5 : 6); y += 3;
+        // NOTA SENIAT: Documento no fiscal - No válido como factura hasta homologación con imprenta autorizada.
         doc.setFont("courier", "italic");
         centerText("Powered by ViveresApp", y, is58mm ? 5.5 : 6.5); y += 2.5;
 
@@ -337,20 +342,21 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
 
     const handleSendWhatsApp = () => {
         const phone = sale.customer_phone?.replace(/\D/g, "");
-        const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp";
+        const businessName = biz.name || "ViveresApp";
         const date = new Date(sale.created_at).toLocaleDateString("es-VE");
         const itemsList = sale.items
-            .map((item) => `• ${item.name} x${item.quantity}: $${(item.quantity * item.unit_price_usd).toFixed(2)}`)
+            .map((item) => `• ${item.name} x${item.quantity}: ${formatBs(item.quantity * item.unit_price_usd * effectiveRate)}`)
             .join("\n");
         const message = [
             `🧾 *Recibo de Venta - ${businessName}*`,
+            `RIF: ${biz.rif || "J-12345678-9"}`,
             `Factura: #${sale.id.toString().padStart(6, "0")}`,
             `Fecha: ${date}`,
             ``,
             `*Productos:*`,
             itemsList,
             ``,
-            `*TOTAL: $${sale.total_amount_usd.toFixed(2)}*`,
+            `*TOTAL: ${formatBs(sale.total_amount_usd * effectiveRate)}*`,
             ``,
             `¡Gracias por su compra!`,
         ].join("\n");
@@ -415,52 +421,53 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                 <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar px-4 py-3 bg-neutral-50/50">
                     <div className="ticket-body mx-auto max-w-65 flex flex-col items-center text-center font-mono text-[10px] text-black leading-tight bg-white p-3 border border-gray-200 rounded shadow-sm">
                         <div className="mb-1.5 w-full">
-                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
-                            <p className="text-[9px] text-gray-500 italic mb-1.5">{process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\""}</p>
-                            <div className="border-y border-dashed border-gray-400 py-0.5 uppercase font-bold text-[8.5px]">
-                                RIF: {process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"} <br /> REF: {process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}
+                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{biz.name || "Víveres App"}</h2>
+                            <p className="text-[9px] text-gray-500 italic mb-1.5">{biz.description || "\"Calidad y servicio a tu puerta\""}</p>
+                            <div className="border-y border-dashed border-gray-400 py-1 uppercase text-[8px] space-y-0.5">
+                                <div className="font-bold">RIF: {biz.rif || "J-12345678-9"}</div>
+                                <div className="text-[7.5px] font-normal text-gray-700 leading-tight">DIR: {biz.address || "Venezuela"}</div>
+                                <div className="font-bold">TEL: {biz.phone || "0412-1234567"}</div>
                             </div>
+                        </div>
+
+                        {/* NOTA SENIAT: Comprobante de control interno (no fiscal) hasta conectar imprenta autorizada */}
+                        <div className="w-full text-[8px] font-bold uppercase tracking-wide bg-gray-100 text-gray-700 py-0.5 rounded mt-1">
+                            COMPROBANTE DE VENTA
                         </div>
 
                         <div className="flex w-full justify-between items-center my-1.5 text-[9px]">
-                            <span className="font-bold">FACTURA: #{sale.id.toString().padStart(6, '0')}</span>
+                            <span className="font-bold">RECIBO: #{sale.id.toString().padStart(6, '0')}</span>
                             <span className="text-gray-600">{new Date(sale.created_at).toLocaleString('es-VE', { dateStyle: 'short', timeStyle: 'short' })}</span>
                         </div>
 
-                        {(sale.customer_name || sale.customer_cedula || sale.customer_email) && (
-                            <div className="w-full border border-dashed border-gray-400 rounded p-1 mb-1.5 text-left bg-gray-50">
-                                <div className="text-[8px] font-bold border-b border-gray-200 mb-0.5 pb-0.5">DATOS DEL CLIENTE</div>
-                                {sale.customer_name && <div className="text-[9px] font-medium leading-tight">{sale.customer_name}</div>}
-                                <div className="flex flex-col gap-0.5 text-[8.5px] text-gray-600">
-                                    {sale.customer_cedula && <span>CI: {sale.customer_cedula}</span>}
-                                    {sale.customer_email && <span className="truncate">Email: {sale.customer_email}</span>}
-                                </div>
+                        <div className="w-full border border-dashed border-gray-400 rounded p-1 mb-1.5 text-left bg-gray-50">
+                            <div className="text-[8px] font-bold border-b border-gray-200 mb-0.5 pb-0.5">DATOS DEL CLIENTE</div>
+                            <div className="text-[9px] font-medium leading-tight">{sale.customer_name || "CONTADO / CLIENTE GENERAL"}</div>
+                            <div className="flex flex-col gap-0.5 text-[8.5px] text-gray-600">
+                                <span>CI / RIF: {sale.customer_cedula || "N/A"}</span>
+                                {sale.customer_email && <span className="truncate">Email: {sale.customer_email}</span>}
                             </div>
-                        )}
+                        </div>
 
                         <div className="w-full border-b border-dashed border-gray-400 pb-1 mb-1">
                             <div className="flex w-full text-[8.5px] font-bold border-b border-gray-300 mb-1 pb-0.5">
                                 <span className="w-[50%] text-left">DESCRIPCION</span>
                                 <span className="w-[15%] text-center">CNT</span>
-                                <span className="w-[35%] text-right">TOTAL</span>
+                                <span className="w-[35%] text-right">TOTAL (Bs.)</span>
                             </div>
                             {sale.items.map((item, idx) => {
-                                const itemTotal = item.quantity * item.unit_price_usd;
-                                const itemTotalBs = itemTotal * effectiveRate;
+                                const unitPriceBs = item.unit_price_usd * effectiveRate;
+                                const itemTotalBs = item.quantity * unitPriceBs;
                                 return (
                                     <div key={idx} className="flex flex-col w-full py-0.5 text-[9px] border-b border-dotted border-gray-200 last:border-0">
                                         <div className="flex w-full justify-between items-start">
                                             <span className="w-[50%] text-left wrap-break-word pr-1 font-medium leading-tight">{item.name || `Item #${item.product_id}`}</span>
                                             <span className="w-[15%] text-center">{item.quantity}</span>
-                                            <span className="w-[35%] text-right font-bold">${itemTotal.toFixed(2)}</span>
+                                            <span className="w-[35%] text-right font-bold">{formatBs(itemTotalBs)}</span>
                                         </div>
-                                        {(item.code || item.barcode) && (
-                                            <div className="flex w-full justify-between">
-                                                <span className="text-left text-[7.5px] italic text-gray-500">Cód: {item.code || item.barcode}</span>
-                                            </div>
-                                        )}
-                                        <div className="flex w-full justify-end">
-                                            <span className="text-[7.5px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(itemTotalBs)}</span>
+                                        <div className="flex w-full justify-between text-[7.5px] italic text-gray-500">
+                                            <span>P.U: {formatBs(unitPriceBs)}</span>
+                                            {(item.code || item.barcode) && <span>Cód: {item.code || item.barcode}</span>}
                                         </div>
                                     </div>
                                 );
@@ -468,41 +475,36 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                         </div>
 
                         <div className="w-full flex flex-col gap-0.5 mt-0.5 border-b border-dashed border-gray-400 pb-1">
-                            <div className="flex justify-between text-[9px]">
-                                <span className="font-bold text-gray-600">SUBTOTAL:</span>
-                                <div className="text-right">
-                                    <span className="block font-bold">${(sale.total_amount_usd - (sale.total_tax_usd || 0) - (sale.delivery_amount_usd || 0)).toFixed(2)}</span>
-                                    <span className="block text-[7.5px] text-gray-500">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format((sale.total_amount_usd - (sale.total_tax_usd || 0) - (sale.delivery_amount_usd || 0)) * effectiveRate)}</span>
-                                </div>
-                            </div>
-
-                            {(sale.total_tax_usd && sale.total_tax_usd > 0) ? (
-                                <div className="flex justify-between text-[9px]">
-                                    <span className="font-bold text-gray-600">IVA:</span>
-                                    <div className="text-right">
-                                        <span className="block font-bold">${(sale.total_tax_usd).toFixed(2)}</span>
-                                        <span className="block text-[7.5px] text-gray-500">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format((sale.total_tax_usd) * effectiveRate)}</span>
-                                    </div>
-                                </div>
-                            ) : null}
-
-                            {(sale.delivery_amount_usd && sale.delivery_amount_usd > 0) ? (
-                                <div className="flex justify-between text-[9px]">
-                                    <span className="font-bold text-gray-600">DELIVERY:</span>
-                                    <div className="text-right">
-                                        <span className="block font-bold">${sale.delivery_amount_usd.toFixed(2)}</span>
-                                        <span className="block text-[7.5px] text-gray-500">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(sale.delivery_amount_usd * effectiveRate)}</span>
-                                    </div>
-                                </div>
-                            ) : null}
+                            {(() => {
+                                const subtotal = sale.total_amount_usd - (sale.total_tax_usd || 0) - (sale.delivery_amount_usd || 0);
+                                const subtotalBs = subtotal * effectiveRate;
+                                const hasTax = Boolean(sale.total_tax_usd && sale.total_tax_usd > 0);
+                                const taxBs = (sale.total_tax_usd || 0) * effectiveRate;
+                                const deliveryBs = (sale.delivery_amount_usd || 0) * effectiveRate;
+                                return (
+                                    <>
+                                        <div className="flex justify-between text-[9px]">
+                                            <span className="font-bold text-gray-600">{hasTax ? "BASE IMPONIBLE:" : "MONTO EXENTO (E):"}</span>
+                                            <span className="font-bold">{formatBs(subtotalBs)}</span>
+                                        </div>
+                                        <div className="flex justify-between text-[9px]">
+                                            <span className="font-bold text-gray-600">IVA (16%):</span>
+                                            <span className="font-bold">{formatBs(taxBs)}</span>
+                                        </div>
+                                        {sale.delivery_amount_usd && sale.delivery_amount_usd > 0 ? (
+                                            <div className="flex justify-between text-[9px]">
+                                                <span className="font-bold text-gray-600">DELIVERY:</span>
+                                                <span className="font-bold">{formatBs(deliveryBs)}</span>
+                                            </div>
+                                        ) : null}
+                                    </>
+                                );
+                            })()}
                         </div>
 
                         <div className="w-full flex justify-between items-center mt-1 border-b border-dashed border-gray-400 pb-1.5">
-                            <span className="text-[10px] font-black uppercase">TOTAL:</span>
-                            <div className="text-right">
-                                <span className="block text-[12px] font-black text-black">${sale.total_amount_usd.toFixed(2)}</span>
-                                <span className="block text-[8.5px] font-bold text-gray-700">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(sale.total_amount_usd * effectiveRate)}</span>
-                            </div>
+                            <span className="text-[10px] font-black uppercase">TOTAL A PAGAR:</span>
+                            <span className="text-[11px] font-black text-black">{formatBs(sale.total_amount_usd * effectiveRate)}</span>
                         </div>
 
                         <div className="w-full mt-1">
@@ -511,10 +513,7 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                                 <div key={idx} className="flex justify-between text-[8.5px] mb-0.5">
                                     <span className="uppercase text-gray-600">{p.method.replace('_', ' ')}</span>
                                     <span className="font-medium">
-                                        {p.currency === 'VES' ?
-                                            `Bs. ${new Intl.NumberFormat('es-VE').format(p.amount)}` :
-                                            `$${p.amount.toFixed(2)}`
-                                        }
+                                        {formatBs(getPaymentAmountBs(p, effectiveRate))}
                                     </span>
                                 </div>
                             ))}
@@ -536,19 +535,19 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                             <div id="ticket-qr" className="mt-1 flex flex-col items-center">
                                 <QRCodeCanvas
                                     value={JSON.stringify({
-                                        empresa: process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp",
-                                        rif: process.env.NEXT_PUBLIC_BUSINESS_RIF || "",
+                                        empresa: biz.name || "ViveresApp",
+                                        rif: biz.rif || "",
                                         factura: `#${sale.id.toString().padStart(6, "0")}`,
                                         fecha: new Date(sale.created_at).toLocaleDateString("es-VE"),
                                         hora: new Date(sale.created_at).toLocaleTimeString("es-VE", { hour: "2-digit", minute: "2-digit" }),
                                         ...(sale.customer_name ? { cliente: sale.customer_name } : {}),
-                                        ...(sale.customer_cedula ? { ci: sale.customer_cedula } : {}),
+                                        ...(sale.customer_cedula ? { ci_rif: sale.customer_cedula } : {}),
                                         ...(sale.customer_phone ? { tel: sale.customer_phone } : {}),
                                         articulos: sale.items.length,
-                                        subtotal: `$${(sale.total_amount_usd - (sale.total_tax_usd || 0) - (sale.delivery_amount_usd || 0)).toFixed(2)}`,
-                                        ...(sale.total_tax_usd && sale.total_tax_usd > 0 ? { iva: `$${sale.total_tax_usd.toFixed(2)}` } : {}),
-                                        ...(sale.delivery_amount_usd && sale.delivery_amount_usd > 0 ? { delivery: `$${sale.delivery_amount_usd.toFixed(2)}` } : {}),
-                                        total: `$${sale.total_amount_usd.toFixed(2)}`,
+                                        subtotal: formatBs((sale.total_amount_usd - (sale.total_tax_usd || 0) - (sale.delivery_amount_usd || 0)) * effectiveRate),
+                                        iva: formatBs((sale.total_tax_usd || 0) * effectiveRate),
+                                        ...(sale.delivery_amount_usd && sale.delivery_amount_usd > 0 ? { delivery: formatBs(sale.delivery_amount_usd * effectiveRate) } : {}),
+                                        total: formatBs(sale.total_amount_usd * effectiveRate),
                                         pago: sale.payments?.map((p: any) => p.method.replace("_", " ")).join(", ") || "",
                                     })}
                                     size={70}
@@ -556,7 +555,8 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                                 />
                                 <p className="text-[7.5px] text-gray-400 mt-0.5">Escanea para verificar</p>
                                 <p className="text-[6.5px] text-gray-400 mt-1 font-bold uppercase tracking-wider">¡Gracias por su compra!</p>
-                                <p className="text-[6px] text-gray-400">No se aceptan devoluciones después de 24h</p>
+                                {/* <p className="text-[6px] text-gray-400">No se aceptan devoluciones después de 24h</p> */}
+                                {/* NOTA SENIAT: Documento no fiscal · No válido como factura */}
                                 <p className="text-[6px] text-gray-300 mt-1 font-semibold uppercase tracking-widest">Powered by ViveresApp</p>
                             </div>
                         </div>

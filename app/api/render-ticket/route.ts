@@ -4,12 +4,13 @@ import React from "react";
 export async function POST(req: NextRequest) {
     try {
         const body = await req.json();
-        const { type = "sale", sale, returnData, exchangeData, rates } = body;
+        const { type = "sale", sale, returnData, exchangeData, rates, businessConfig } = body;
 
-        const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App";
-        const businessDescription = process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "Control de Ventas & Facturación";
-        const businessRif = process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-00000000-0";
-        const businessPhone = process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0416-7659711";
+        const businessName = businessConfig?.name || process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App";
+        const businessDescription = businessConfig?.description || process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "Control de Ventas & Facturación";
+        const businessRif = businessConfig?.rif || process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-00000000-0";
+        const businessPhone = businessConfig?.phone || process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0416-7659711";
+        const businessAddress = businessConfig?.address || process.env.NEXT_PUBLIC_BUSINESS_ADDRESS || "Venezuela";
 
         // Dynamic import of react-dom/server to prevent Next.js from complaining
         const { renderToString } = await import("react-dom/server");
@@ -28,7 +29,8 @@ export async function POST(req: NextRequest) {
                     businessName,
                     businessDescription,
                     businessRif,
-                    businessPhone
+                    businessPhone,
+                    businessAddress
                 })
             );
         } else if (type === "exchange") {
@@ -43,7 +45,8 @@ export async function POST(req: NextRequest) {
                     businessName,
                     businessDescription,
                     businessRif,
-                    businessPhone
+                    businessPhone,
+                    businessAddress
                 })
             );
         } else {
@@ -59,7 +62,8 @@ export async function POST(req: NextRequest) {
                     businessName,
                     businessDescription,
                     businessRif,
-                    businessPhone
+                    businessPhone,
+                    businessAddress
                 })
             );
         }

@@ -22,6 +22,17 @@ export function AuthGuard({ children }: AuthGuardProps) {
     useEffect(() => {
         if (!isHydrated) return;
 
+        // En modo PWA instalada (standalone), la ruta raíz "/" redirige a "/login"
+        const isStandalonePwa =
+            typeof window !== "undefined" &&
+            (window.matchMedia("(display-mode: standalone)").matches ||
+                (window.navigator as unknown as { standalone?: boolean }).standalone === true);
+
+        if (isStandalonePwa && pathname === "/" && !isAuthenticated) {
+            router.replace("/login");
+            return;
+        }
+
         if (!isAuthenticated && !isPublicRoute) {
             router.push("/login");
         } else if (isAuthenticated) {

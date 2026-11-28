@@ -13,6 +13,7 @@ import {
     Receipt,
     Truck,
     Megaphone,
+    HelpCircle,
     LucideIcon
 } from "lucide-react";
 
@@ -38,5 +39,6 @@ export const ROLE_PERMISSIONS: NavItem[] = [
     { name: "Reportes", href: "/reports", icon: FileText, roles: ['admin'] },
     { name: "Facturero", href: "/sales/facturero", icon: BookType, roles: ['admin', 'worker'] },
     { name: "Configuración", href: "/settings", icon: Settings, roles: ['admin'] },
+    { name: "Centro de Ayuda", href: "/help", icon: HelpCircle, roles: ['admin', 'worker', 'inventory_manager', 'delivery'] },
     { name: "Tienda (Vista Cliente)", href: "/", icon: Store, roles: ['admin', 'worker'] },
 ];

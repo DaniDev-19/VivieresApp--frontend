@@ -17,12 +17,14 @@ import {
   User,
   Truck,
   Filter,
+  Camera,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
 import { SaleTicket } from "@/components/sales/SaleTicket";
 import { PosProductList } from "@/components/pos/PosProductList";
 import { ProductDetailModal } from "@/components/inventory/ProductDetailModal";
+import { CameraScannerModal } from "@/components/shared/CameraScannerModal";
 import { CategoryFilterSelect } from "@/components/ui/CategoryFilterSelect";
 import {
   Select,
@@ -43,6 +45,41 @@ export default function POSPage() {
   const [page, setPage] = useState(1);
   const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
   const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
+
+  const handleCameraScan = async (code: string) => {
+    setSearch(code);
+    setDebouncedSearch(code);
+    try {
+      const res = await api.get("/products/", {
+        params: { search: code, limit: 10 },
+      });
+      const list = Array.isArray(res.data) ? res.data : res.data?.items || [];
+      const exactMatch = list.find(
+        (p: Product) => p.barcode?.toLowerCase() === code.toLowerCase()
+      );
+      if (exactMatch) {
+        const added = addToCart(exactMatch, "normal");
+        if (added.success) {
+          toast.success("Producto escaneado y agregado", {
+            description: `${exactMatch.name} (${added.quantity}/${exactMatch.stock_quantity})`,
+          });
+        } else {
+          toast.error("Stock máximo alcanzado", {
+            description: exactMatch.name,
+          });
+        }
+      } else if (list.length > 0) {
+        toast.info(`Código leído: ${code}`, {
+          description: "Selecciona el producto de la lista.",
+        });
+      } else {
+        toast.warning(`No se encontró ningún producto con código "${code}"`);
+      }
+    } catch {
+      toast.info(`Buscando código: ${code}`);
+    }
+  };
   const [showProviderFilter, setShowProviderFilter] = useState(false);
   const [detailProduct, setDetailProduct] = useState<Product | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
@@ -63,6 +100,7 @@ export default function POSPage() {
   const [deliveryAmount, setDeliveryAmount] = useState(0);
   const [chargeBinanceTax, setChargeBinanceTax] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
+  const [mobileTab, setMobileTab] = useState<"products" | "cart">("products");
 
 
   const { data: customers } = useQuery({
@@ -80,7 +118,7 @@ export default function POSPage() {
     queryFn: async () => {
       const { data } = await api.get("/rates/");
 
-      const ratesObj: any = { BCV: 0, USDT: 0, COP: 0 };
+      const ratesObj: any = { BCV: 0, USDT: 0 };
       // Procesar de más antiguo a más nuevo para que el más nuevo prevalezca,
       // o simplemente verificar si ya existe. Dado que vienen ordenados DESC:
       data.reverse().forEach((r: any) => { ratesObj[r.currency] = r.rate; });
@@ -100,6 +138,7 @@ export default function POSPage() {
     },
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["latest-rates"] });
+      queryClient.invalidateQueries({ queryKey: ["rates"] });
       toast.success("Tasas actualizadas exitosamente desde el servidor");
     },
     onError: (err: any) => {
@@ -127,8 +166,6 @@ export default function POSPage() {
       setPaymentMethod('Efectivo_BS');
     } else if (displayCurrency === 'USDT') {
       setPaymentMethod('Binance');
-    } else if (displayCurrency === 'COP') {
-      setPaymentMethod('Efectivo_COP');
     }
   }, [displayCurrency]);
 
@@ -140,8 +177,7 @@ export default function POSPage() {
     { value: "Cashea", label: "Cashea" },
     { value: "Zinli", label: "Zinli" },
     { value: "Zelle", label: "Zelle" },
-    { value: "Paypal", label: "Paypal" },
-    { value: "Efectivo_COP", label: "Efectivo COP" }
+    { value: "Paypal", label: "Paypal" }
   ];
 
   useEffect(() => {
@@ -338,10 +374,6 @@ export default function POSPage() {
       paymentCurrency = "VES";
       paymentRate = rates?.USDT || rates?.BCV || 1.0;
       paymentAmount = (totalUSD() + (chargeBinanceTax ? totalTax() : 0) + (hasDelivery ? deliveryAmount : 0)) * paymentRate;
-    } else if (paymentMethod === "Efectivo_COP") {
-      paymentCurrency = "COP";
-      paymentRate = rates?.COP || 1.0;
-      paymentAmount = (totalUSD() + totalTax() + (hasDelivery ? deliveryAmount : 0)) * paymentRate;
     } else {
       paymentCurrency = "USD";
       paymentRate = rates?.BCV || 1.0;
@@ -372,8 +404,41 @@ export default function POSPage() {
   };
 
   return (
-    <div className="flex min-h-0 w-full max-w-full flex-col gap-3 overflow-hidden lg:h-[calc(100dvh-5.5rem)] lg:flex-row lg:gap-4">
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden sm:gap-3">
+    <div className="flex min-h-0 w-full max-w-full flex-col gap-3 lg:h-[calc(100dvh-5.5rem)] lg:flex-row lg:gap-4 lg:overflow-hidden">
+      {/* Selector móvil Productos / Carrito */}
+      <div className="grid grid-cols-2 gap-1.5 rounded-xl border border-gray-200 bg-gray-100/90 p-1 dark:border-gray-800 dark:bg-gray-900 lg:hidden">
+        <button
+          type="button"
+          onClick={() => setMobileTab("products")}
+          className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
+            mobileTab === "products"
+              ? "bg-white text-indigo-600 shadow-sm dark:bg-gray-800 dark:text-indigo-400"
+              : "text-gray-500 dark:text-gray-400"
+          }`}
+        >
+          <Search className="h-3.5 w-3.5" />
+          <span>Productos</span>
+        </button>
+        <button
+          type="button"
+          onClick={() => setMobileTab("cart")}
+          className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
+            mobileTab === "cart"
+              ? "bg-white text-indigo-600 shadow-sm dark:bg-gray-800 dark:text-indigo-400"
+              : "text-gray-500 dark:text-gray-400"
+          }`}
+        >
+          <ShoppingCart className="h-3.5 w-3.5" />
+          <span>Carrito</span>
+          {totalItems() > 0 && (
+            <span className="rounded-full bg-indigo-600 px-1.5 py-0.5 text-[10px] font-extrabold text-white">
+              {totalItems()}
+            </span>
+          )}
+        </button>
+      </div>
+
+      <div className={`min-h-0 min-w-0 flex-1 flex-col gap-2 overflow-hidden sm:gap-3 ${mobileTab === "products" ? "flex" : "hidden lg:flex"}`}>
         <div className="flex flex-col sm:flex-row gap-2.5 sm:gap-3 items-stretch">
           <div className="flex flex-1 min-w-0 items-center gap-2.5 rounded-xl border border-gray-200 bg-white px-3.5 py-2.5 shadow-sm dark:border-gray-800 dark:bg-gray-900 focus-within:border-indigo-500 focus-within:ring-2 focus-within:ring-indigo-500/15 focus-within:shadow-indigo-500/5 transition-all duration-200">
             <Search className="h-4.5 w-4.5 shrink-0 text-indigo-500 dark:text-indigo-400" />
@@ -400,6 +465,14 @@ export default function POSPage() {
             {isLoading && (
               <Loader2 className="h-4 w-4 shrink-0 animate-spin text-indigo-600 dark:text-indigo-400" />
             )}
+            <button
+              type="button"
+              onClick={() => setIsCameraOpen(true)}
+              title="Escanear código de barras o QR con la cámara"
+              className="cursor-pointer rounded-lg bg-indigo-50 p-1.5 text-indigo-600 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-400 transition-colors shrink-0"
+            >
+              <Camera className="h-4.5 w-4.5" />
+            </button>
           </div>
 
           {categories && categories.length > 0 && (
@@ -476,6 +549,17 @@ export default function POSPage() {
                     });
                   }
                 }}
+                onDecrement={(productId) => {
+                  const existing = cart.find((i) => i.product_id === productId);
+                  if (!existing) return;
+                  if (existing.quantity > 1) {
+                    updateQuantity(productId, existing.quantity - 1);
+                    toast.info(`Cantidad reducida a ${existing.quantity - 1}`, { duration: 1200 });
+                  } else {
+                    removeFromCart(productId);
+                    toast.info("Producto quitado del carrito", { duration: 1200 });
+                  }
+                }}
                 onViewDetail={setDetailProduct}
               />
             ) : !isLoading ? (
@@ -518,7 +602,7 @@ export default function POSPage() {
         )}
       </div>
 
-      <div className="flex w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900 lg:w-72 xl:w-90 h-125 lg:h-full">
+      <div className={`w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900 lg:w-72 xl:w-90 lg:h-full ${mobileTab === "cart" ? "flex" : "hidden lg:flex"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50 p-2.5 dark:border-gray-800 dark:bg-gray-800/50 sm:p-3">
           <div className="flex min-w-0 items-center gap-2">
             <ShoppingCart className="h-4 w-4 shrink-0 text-indigo-600" />
@@ -533,7 +617,7 @@ export default function POSPage() {
           <div className="flex shrink-0 items-center gap-1">
             <Select
               value={displayCurrency}
-              onValueChange={(value) => setDisplayCurrency(value as "USD" | "BCV" | "USDT" | "COP")}
+              onValueChange={(value) => setDisplayCurrency(value as "USD" | "BCV" | "USDT")}
             >
               <SelectTrigger className="max-w-22 cursor-pointer rounded-lg border border-gray-200 bg-white px-2 text-[10px] font-medium outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white sm:max-w-none sm:px-2.5 sm:text-xs">
                 <SelectValue placeholder="USD" />
@@ -542,7 +626,6 @@ export default function POSPage() {
                 <SelectItem value="USD">USD</SelectItem>
                 <SelectItem value="BCV">BCV</SelectItem>
                 <SelectItem value="USDT">USDT</SelectItem>
-                <SelectItem value="COP">COP</SelectItem>
               </SelectContent>
             </Select>
 
@@ -723,7 +806,7 @@ export default function POSPage() {
                       onValueChange={(value) =>
                         updateItemBasis(
                           item.product_id,
-                          value as "USD" | "BCV" | "USDT" | "COP",
+                          value as "USD" | "BCV" | "USDT",
                         )
                       }
                     >
@@ -737,7 +820,6 @@ export default function POSPage() {
                         <SelectItem value="USD">USD</SelectItem>
                         <SelectItem value="BCV">BCV</SelectItem>
                         <SelectItem value="USDT">USDT</SelectItem>
-                        <SelectItem value="COP">COP</SelectItem>
                       </SelectContent>
                     </Select>
                   </div>
@@ -929,21 +1011,10 @@ export default function POSPage() {
                   const isUSDMethod = ["Efectivo_USD", "Zelle", "Paypal", "Zinli"].includes(paymentMethod) || (paymentMethod === "Binance" && !chargeBinanceTax);
                   const totalUSDVal = totalUSD() + (isUSDMethod ? 0 : totalTax()) + (hasDelivery ? deliveryAmount : 0);
 
-                  return displayCurrency === "USD"
-                    ? new Intl.NumberFormat("es-VE", {
-                      style: "currency",
-                      currency: "VES",
-                    }).format(totalUSDVal * (rates?.["BCV"] || 1.0))
-                    : displayCurrency === "COP"
-                      ? new Intl.NumberFormat("es-CO", {
-                        style: "currency",
-                        currency: "COP",
-                        maximumFractionDigits: 0,
-                      }).format(totalUSDVal * (rates?.["COP"] || 1.0))
-                      : new Intl.NumberFormat("es-VE", {
-                        style: "currency",
-                        currency: "VES",
-                      }).format(totalUSDVal * (rates?.[displayCurrency === "USDT" ? "USDT" : "BCV"] || 1.0));
+                  return new Intl.NumberFormat("es-VE", {
+                    style: "currency",
+                    currency: "VES",
+                  }).format(totalUSDVal * (rates?.[displayCurrency === "USDT" ? "USDT" : "BCV"] || 1.0));
                 })()}
               </span>
             </div>
@@ -965,6 +1036,30 @@ export default function POSPage() {
         </div>
       </div>
 
+      {/* Barra flotante rápida en móvil para ir directo al Carrito/Cobro */}
+      {mobileTab === "products" && cart.length > 0 && (
+        <div className="fixed inset-x-3 bottom-18 z-30 lg:hidden">
+          <button
+            type="button"
+            onClick={() => setMobileTab("cart")}
+            className="cursor-pointer flex w-full items-center justify-between rounded-2xl bg-indigo-600 px-4 py-3 text-white shadow-xl shadow-indigo-600/30 active:scale-[0.99] transition-transform"
+          >
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-white/20 text-xs font-extrabold">
+                {totalItems()}
+              </span>
+              <div className="text-left leading-tight">
+                <div className="text-xs font-bold">Ver Carrito y Cobrar</div>
+                <div className="text-[11px] text-indigo-100">
+                  {formatCurrency(totalUSD())} · Bs. {new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(totalUSD() * (rates?.BCV || 1))}
+                </div>
+              </div>
+            </div>
+            <CreditCard className="h-5 w-5 shrink-0" />
+          </button>
+        </div>
+      )}
+
       {completedSale && (
         <SaleTicket
           sale={completedSale}
@@ -976,6 +1071,13 @@ export default function POSPage() {
       <ProductDetailModal
         product={detailProduct}
         onClose={() => setDetailProduct(null)}
+        posMode
+      />
+
+      <CameraScannerModal
+        isOpen={isCameraOpen}
+        onClose={() => setIsCameraOpen(false)}
+        onScan={handleCameraScan}
       />
 
       {showCustomerModal && (

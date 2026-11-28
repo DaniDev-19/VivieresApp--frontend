@@ -21,10 +21,10 @@ export function FactureroPreview({ config }: FactureroPreviewProps) {
     const primaryColor = config.primaryColor || '#4f46e5';
 
     return (
-        <div className="w-full flex justify-center py-4 px-2 select-none">
-            {/* Paper Sheet Container — no fixed aspect ratio so it grows with content */}
+        <div className="w-full overflow-x-auto py-2 sm:py-4 px-1 sm:px-2 select-none">
+            {/* Paper Sheet Container — maintains printable proportions with horizontal scroll on narrow phones */}
             <div
-                className={`relative w-full max-w-[21.5cm] bg-white text-gray-900 shadow-2xl rounded-sm border border-gray-200 p-8 flex flex-col justify-between transition-all duration-300`}
+                className="relative w-full min-w-[600px] sm:min-w-0 max-w-[21.5cm] mx-auto bg-white text-gray-900 shadow-2xl rounded-sm border border-gray-200 p-6 sm:p-8 flex flex-col justify-between transition-all duration-300"
                 style={{
                     fontFamily: 'Inter, system-ui, sans-serif'
                 }}
@@ -255,22 +255,22 @@ export function FactureroPreview({ config }: FactureroPreviewProps) {
                                 >
                                     <th className={`p-2.5 ${config.theme === 'fiscal' ? 'border-r border-gray-800' : 'rounded-tl-lg'}`}>Descripción del Producto</th>
                                     <th className={`p-2.5 text-center ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>Cant.</th>
-                                    <th className={`p-2.5 text-right ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>P. Unit ($)</th>
-                                    <th className={`p-2.5 text-right ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>Total ($)</th>
-                                    <th className={`p-2.5 text-right ${config.theme === 'fiscal' ? '' : 'rounded-tr-lg'}`}>Total (Bs)</th>
+                                    <th className={`p-2.5 text-right ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>P. Unit (Bs.)</th>
+                                    <th className={`p-2.5 text-right ${config.theme === 'fiscal' ? '' : 'rounded-tr-lg'}`}>Total (Bs.)</th>
                                 </tr>
                             </thead>
                             <tbody className={`divide-y text-gray-700 ${config.theme === 'fiscal' ? 'divide-gray-800 border-b border-gray-800' : 'divide-gray-100 border-b border-gray-200'}`}>
                                 {config.items.length === 0 ? (
                                     <tr>
-                                        <td colSpan={5} className="py-8 text-center text-gray-400 italic text-xs">
+                                        <td colSpan={4} className="py-8 text-center text-gray-400 italic text-xs">
                                             No hay productos agregados a la factura
                                         </td>
                                     </tr>
                                 ) : (
                                     config.items.map((item, idx) => {
-                                        const lineUsd = item.quantity * item.unitPriceUsd;
-                                        const lineVes = lineUsd * (config.bcvRate || 1);
+                                        const rate = config.bcvRate || 1;
+                                        const unitVes = item.unitPriceUsd * rate;
+                                        const lineVes = item.quantity * unitVes;
                                         return (
                                             <tr key={item.id || idx} className={config.theme === 'fiscal' ? 'hover:bg-gray-50' : 'hover:bg-gray-50/50'}>
                                                 <td className={`p-2.5 font-medium ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>
@@ -278,9 +278,10 @@ export function FactureroPreview({ config }: FactureroPreviewProps) {
                                                     {item.code && <span className="text-[9px] text-gray-400 font-mono">Cód: {item.code}</span>}
                                                 </td>
                                                 <td className={`p-2.5 text-center font-semibold ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>{item.quantity}</td>
-                                                <td className={`p-2.5 text-right ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>${item.unitPriceUsd.toFixed(2)}</td>
-                                                <td className={`p-2.5 text-right font-semibold text-gray-900 ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>${lineUsd.toFixed(2)}</td>
-                                                <td className="p-2.5 text-right font-medium text-gray-500">
+                                                <td className={`p-2.5 text-right ${config.theme === 'fiscal' ? 'border-r border-gray-800' : ''}`}>
+                                                    Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(unitVes)}
+                                                </td>
+                                                <td className="p-2.5 text-right font-semibold text-gray-900">
                                                     Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(lineVes)}
                                                 </td>
                                             </tr>
@@ -320,26 +321,32 @@ export function FactureroPreview({ config }: FactureroPreviewProps) {
                             )}
 
                             <div className="flex justify-between text-gray-600">
-                                <span>Base Imponible / Subtotal:</span>
-                                <span className="font-semibold text-gray-900">${subtotalUsd.toFixed(2)}</span>
+                                <span>Base Imponible:</span>
+                                <span className="font-semibold text-gray-900">
+                                    Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(subtotalUsd * (config.bcvRate || 1))}
+                                </span>
                             </div>
 
                             {config.taxRatePercent > 0 ? (
                                 <div className="flex justify-between text-gray-600">
                                     <span>IVA ({config.taxRatePercent}%):</span>
-                                    <span className="font-semibold text-gray-900">${taxUsd.toFixed(2)}</span>
+                                    <span className="font-semibold text-gray-900">
+                                        Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(taxUsd * (config.bcvRate || 1))}
+                                    </span>
                                 </div>
                             ) : (
                                 <div className="flex justify-between text-emerald-600 font-semibold text-[11px]">
-                                    <span>Condición IVA:</span>
-                                    <span>EXENTO (0%)</span>
+                                    <span>Exento (E):</span>
+                                    <span>Bs. 0,00</span>
                                 </div>
                             )}
 
                             {deliveryUsd > 0 && (
                                 <div className="flex justify-between text-gray-600">
                                     <span>Delivery / Envío:</span>
-                                    <span className="font-semibold text-gray-900">${deliveryUsd.toFixed(2)}</span>
+                                    <span className="font-semibold text-gray-900">
+                                        Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(deliveryUsd * (config.bcvRate || 1))}
+                                    </span>
                                 </div>
                             )}
 
@@ -361,14 +368,9 @@ export function FactureroPreview({ config }: FactureroPreviewProps) {
                                 }
                             >
                                 <span className="uppercase text-[10px] tracking-wider">TOTAL GENERAL:</span>
-                                <span className="text-base font-black">${totalUsd.toFixed(2)}</span>
-                            </div>
-
-                            <div className="text-right pt-1 space-y-0.5">
-                                <p className="text-xs font-black text-gray-900">
+                                <span className="text-sm font-black">
                                     Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(totalVes)}
-                                </p>
-                                <p className="text-[9px] text-gray-400">Tasa Oficial: {config.bcvRate.toFixed(2)} VES/USD</p>
+                                </span>
                             </div>
                         </div>
                     </div>

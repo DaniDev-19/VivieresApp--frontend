@@ -29,19 +29,24 @@ Basado en el estándar de **Feature-Oriented Folder Structure** mezclado con el 
 frontend/
 ├── app/                    # Páginas y Layouts (Next.js App Router)
 │   ├── dashboard/          # Métricas y Resumen
-│   ├── pos/                # Interfaz de Punto de Venta
-│   ├── inventory/          # Gestión de Productos y Categorías
-│   ├── sales/              # Historial de Ventas
+│   ├── pos/                # Interfaz de Punto de Venta (con modo móvil por pestañas)
+│   ├── inventory/          # Gestión de Productos, Categorías y Kardex (movements)
+│   ├── sales/              # Historial de Ventas, Devoluciones, Cambios y Facturero
+│   ├── help/               # Centro de Ayuda interactivo con diagramas de flujo
+│   ├── api/render-ticket/  # Renderizado HTML de comprobantes para correo electrónico
 │   └── ...
 ├── components/             # Componentes React Reutilizables
 │   ├── ui/                 # Componentes de diseño base (Botones, Inputs, Modales)
-│   ├── shared/             # Lógica compartida entre módulos
+│   ├── layout/             # Header (Badge de tasas BCV/Paralelo), Sidebar y MobileBottomNav
+│   ├── pwa/                # PwaManager (Service Worker + Banner de instalación)
+│   ├── sales/              # Comprobantes en Bolívares (SaleTicket, ReturnTicket, ExchangeTicket)
+│   ├── emails/             # Plantillas de correo de comprobantes en Bolívares
+│   ├── shared/             # Calculadora de divisas, Marquee y componentes compartidos
 │   └── [feature]/          # Componentes específicos de una funcionalidad
-├── store/                  # Gestión de estados (Zustand Stores)
-├── hooks/                  # Hooks personalizados (Lógica extraída)
-├── services/               # Llamadas a API (AxiosConfig, Endpoints)
-├── lib/                    # Utilidades y funciones auxiliares
-└── public/                 # Assets estáticos (Imágenes, SVGs)
+├── store/                  # Gestión de estados (authStore, salesStore, publicStore, uiStore)
+├── hooks/                  # Hooks personalizados (useDebounce)
+├── lib/                    # Utilidades (api.ts, ticketFormat.ts, factureroPdfGenerator.ts)
+└── public/                 # Assets estáticos (manifest.json, sw.js, icons/, help/)
 ```
 
 ---
@@ -53,7 +58,16 @@ frontend/
 3. **Axios Interceptors:** Manejo automático de errores 401 (Unauthorized) para cerrar sesión si el token expira.
 4. **Validación de Formularios:** Uso riguroso de `React Hook Form` + `Zod` para validar datos en el cliente antes de enviar al servidor.
 5. **Optimización de Renderizado:** Uso de `React.memo` y `useCallback` en secciones críticas como el carrito del POS para evitar re-renders innecesarios.
-6. **Diseño Adaptativo (PWA Ready):** Interfaz 100% responsiva y optimizada para uso en tablets o terminales POS.
+6. **Diseño Mobile-First y PWA Instalable:**
+   - `manifest.json`, `sw.js`, íconos `192x192` / `512x512` y banner personalizado de instalación (`beforeinstallprompt`).
+   - En modo PWA (`standalone`), inicia directamente en `/login`, mientras que en web normal `/` mantiene el catálogo público.
+   - Navegación inferior (`MobileBottomNav`) en teléfonos, tablas adaptadas a tarjetas sin scroll horizontal, y POS con pestañas `Productos / Carrito` + barra rápida de cobro.
+7. **Comprobantes en Bolívares (Bs.):**
+   - Tickets de venta, devolución y cambio (vista HTML, PDF 58mm/80mm, QR, WhatsApp y correo) expresados exclusivamente en Bolívares a 2 decimales.
+8. **Configuración Dinámica Persistente (`useBusinessConfig`):**
+   - Los datos de la tienda, cuentas bancarias/digitales y delivery se cargan dinámicamente desde `/api/v1/settings/public/config` y se editan desde `/settings` por administradores, eliminando dependencias estáticas de `.env`.
+9. **Centro de Ayuda (`/help`):**
+   - Documentación interactiva para usuario final con diagramas de flujo del proceso completo.
 
 ---
 

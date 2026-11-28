@@ -1,64 +1,144 @@
 "use client";
 
-import { useState, useRef, useEffect } from "react";
+import { useState, useRef, useEffect, useMemo } from "react";
 import { Modal } from "@/components/ui/Modal";
 import { usePublicStore } from "@/store/publicStore";
 import { formatCurrency, getImageUrl, formatWhatsAppLink } from "@/lib/utils";
-import { Trash2, UploadCloud, CheckCircle, Package, MapPin, CreditCard, ChevronRight, ChevronLeft } from "lucide-react";
+import { Trash2, UploadCloud, CheckCircle, Package, MapPin, CreditCard, ChevronRight, ChevronLeft, Copy } from "lucide-react";
 import api from "@/lib/api";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { WebOrderTicket } from "./WebOrderTicket";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 export function CheckoutModal({ isOpen, onClose, bcvRate }: { isOpen: boolean, onClose: () => void, bcvRate: number }) {
     const { cart, removeFromCart, updateQuantity, totalUSD, clearCart } = usePublicStore();
+    const { config } = useBusinessConfig();
     const [step, setStep] = useState(1); // 1: Cart, 2: Client Info, 3: Delivery/Payment, 4: Success
 
-    // Dynamic Payment Details from .env
-    const PAYMENT_DETAILS: Record<string, { label: string, info: string, extra?: string }> = {};
-    if (process.env.NEXT_PUBLIC_PAYMENT_PAGO_MOVIL_INFO) {
-        PAYMENT_DETAILS['Pago Móvil'] = {
-            label: 'Datos de Pago Móvil:',
-            info: process.env.NEXT_PUBLIC_PAYMENT_PAGO_MOVIL_INFO,
-            extra: process.env.NEXT_PUBLIC_PAYMENT_PAGO_MOVIL_EXTRA
-        };
-    }
-    if (process.env.NEXT_PUBLIC_PAYMENT_ZELLE_INFO) {
-        PAYMENT_DETAILS['Zelle'] = {
-            label: 'Datos de Zelle:',
-            info: process.env.NEXT_PUBLIC_PAYMENT_ZELLE_INFO,
-            extra: process.env.NEXT_PUBLIC_PAYMENT_ZELLE_EXTRA
-        };
-    }
-    if (process.env.NEXT_PUBLIC_PAYMENT_BINANCE_INFO) {
-        PAYMENT_DETAILS['Binance'] = {
-            label: 'Datos de Binance Pay:',
-            info: process.env.NEXT_PUBLIC_PAYMENT_BINANCE_INFO,
-            extra: process.env.NEXT_PUBLIC_PAYMENT_BINANCE_EXTRA
-        };
-    }
-    if (process.env.NEXT_PUBLIC_PAYMENT_ZINLI_INFO) {
-        PAYMENT_DETAILS['Zinli'] = {
-            label: 'Datos de Zinli:',
-            info: process.env.NEXT_PUBLIC_PAYMENT_ZINLI_INFO,
-            extra: process.env.NEXT_PUBLIC_PAYMENT_ZINLI_EXTRA
-        };
+    // Dynamic Payment Details from DB (with .env fallback)
+    interface PaymentDetailItem {
+        label: string;
+        info: string;
+        extra?: string;
+        badge?: string;
+        copyText?: string;
+        fields?: { title: string; val: string }[];
     }
 
-    // Dynamic Delivery Options from .env
-    const DELIVERY_OPTIONS = [
-        { id: 'pickup', label: 'Retiro en Tienda', fee: 0, description: 'Gratis' },
-    ];
-    
-    const stdFee = parseFloat(process.env.NEXT_PUBLIC_DELIVERY_STD_FEE || "2");
-    const extFee = parseFloat(process.env.NEXT_PUBLIC_DELIVERY_EXT_FEE || "5");
-    
-    if (!isNaN(stdFee)) {
-        DELIVERY_OPTIONS.push({ id: 'std', label: 'Delivery Estándar', fee: stdFee, description: `Zona cercana / Ciudad ($${stdFee.toFixed(2)})` });
-    }
-    if (!isNaN(extFee)) {
-        DELIVERY_OPTIONS.push({ id: 'ext', label: 'Delivery Nocturno / Lejano', fee: extFee, description: `Zona extraurbana / Horario nocturno ($${extFee.toFixed(2)})` });
-    }
+    const PAYMENT_DETAILS = useMemo<Record<string, PaymentDetailItem>>(() => {
+        const details: Record<string, PaymentDetailItem> = {};
+
+        const pm = config.payment_methods.pago_movil;
+        if (pm.telefono || pm.info) {
+            const pmFields: { title: string; val: string }[] = [];
+            if (pm.banco) pmFields.push({ title: "Banco", val: pm.banco });
+            if (pm.telefono) pmFields.push({ title: "Teléfono", val: pm.telefono });
+            if (pm.rif_ci) pmFields.push({ title: "Cédula / RIF", val: pm.rif_ci });
+            if (pm.nombre) pmFields.push({ title: "Titular", val: pm.nombre });
+
+            details['Pago Móvil'] = {
+                label: 'Datos de Pago Móvil',
+                info: pm.info || `${pm.banco ? `Banco: ${pm.banco} • ` : ''}${pm.telefono}`,
+                extra: pm.extra || (pm.rif_ci ? `${pm.rif_ci}${pm.nombre ? ` • ${pm.nombre}` : ''}` : undefined),
+                badge: 'Bs. (Bolívares)',
+                copyText: [pm.telefono, pm.rif_ci].filter(Boolean).join(' '),
+                fields: pmFields.length > 0 ? pmFields : undefined,
+            };
+        }
+
+        const zelle = config.payment_methods.zelle;
+        if (zelle.info) {
+            details['Zelle'] = {
+                label: 'Datos de Zelle',
+                info: zelle.info,
+                extra: zelle.extra || 'Verifica el correo antes de enviar',
+                badge: 'USD',
+                copyText: zelle.info,
+                fields: [
+                    { title: "Correo", val: zelle.info },
+                    ...(zelle.extra ? [{ title: "Beneficiario", val: zelle.extra }] : [])
+                ]
+            };
+        }
+
+        const binance = config.payment_methods.binance;
+        if (binance.pay_id || binance.info) {
+            details['Binance'] = {
+                label: 'Datos de Binance Pay',
+                info: binance.pay_id ? `Pay ID: ${binance.pay_id}` : binance.info,
+                extra: binance.extra || (binance.pay_id && binance.info ? binance.info : undefined),
+                badge: 'USDT',
+                copyText: binance.pay_id || binance.info,
+                fields: [
+                    ...(binance.pay_id ? [{ title: "Binance Pay ID", val: binance.pay_id }] : []),
+                    ...(binance.info && binance.info !== binance.pay_id ? [{ title: "Usuario / Email", val: binance.info }] : [])
+                ]
+            };
+        }
+
+        const zinli = config.payment_methods.zinli;
+        if (zinli.correo || zinli.info) {
+            details['Zinli'] = {
+                label: 'Datos de Zinli',
+                info: zinli.correo || zinli.info,
+                extra: zinli.extra || 'Envío directo por Zinli',
+                badge: 'USD',
+                copyText: zinli.correo || zinli.info,
+                fields: [
+                    { title: "Correo Zinli", val: zinli.correo || zinli.info }
+                ]
+            };
+        }
+
+        const paypal = config.payment_methods.paypal;
+        if (paypal?.correo) {
+            details['PayPal'] = {
+                label: 'Datos de PayPal',
+                info: paypal.correo,
+                extra: 'Enviar como pago a amigos y familiares (sin comisión)',
+                badge: 'USD',
+                copyText: paypal.correo,
+                fields: [
+                    { title: "Correo PayPal", val: paypal.correo }
+                ]
+            };
+        }
+
+        const airtm = config.payment_methods.airtm;
+        if (airtm?.correo) {
+            details['AirTM'] = {
+                label: 'Datos de AirTM',
+                info: airtm.correo,
+                extra: 'Transferencia directa entre cuentas AirTM',
+                badge: 'AirUSD',
+                copyText: airtm.correo,
+                fields: [
+                    { title: "Correo AirTM", val: airtm.correo }
+                ]
+            };
+        }
+
+        return details;
+    }, [config.payment_methods]);
+
+    // Dynamic Delivery Options from DB (with .env fallback)
+    const DELIVERY_OPTIONS = useMemo(() => {
+        const options = [
+            { id: 'pickup', label: 'Retiro en Tienda', fee: 0, description: 'Gratis' },
+        ];
+
+        const stdFee = Number(config.delivery_fees.std_fee ?? 2);
+        const extFee = Number(config.delivery_fees.ext_fee ?? 5);
+
+        if (!isNaN(stdFee)) {
+            options.push({ id: 'std', label: 'Delivery Estándar', fee: stdFee, description: `Zona cercana / Ciudad ($${stdFee.toFixed(2)})` });
+        }
+        if (!isNaN(extFee)) {
+            options.push({ id: 'ext', label: 'Delivery Nocturno / Lejano', fee: extFee, description: `Zona extraurbana / Horario nocturno ($${extFee.toFixed(2)})` });
+        }
+        return options;
+    }, [config.delivery_fees]);
 
     // Form Data
     const [clientData, setClientData] = useState({ name: "", cedula: "", phone: "", email: "", address: "" });
@@ -86,6 +166,13 @@ export function CheckoutModal({ isOpen, onClose, bcvRate }: { isOpen: boolean, o
             setShowTicket(false);
         }
     }, [isOpen]);
+
+    useEffect(() => {
+        const methods = Object.keys(PAYMENT_DETAILS);
+        if (!selectedMethod && methods.length > 0) {
+            setSelectedMethod(methods[0]);
+        }
+    }, [selectedMethod, PAYMENT_DETAILS]);
 
     const handleCedulaLookup = async (cedula: string) => {
         if (cedula.length < 5) return;
@@ -224,7 +311,7 @@ export function CheckoutModal({ isOpen, onClose, bcvRate }: { isOpen: boolean, o
                             <p className="text-xs text-gray-500 uppercase tracking-widest font-semibold">Revisa tus productos</p>
                         </div>
 
-                        <div className="space-y-3 max-h-[350px] overflow-y-auto pr-2 custom-scrollbar">
+                        <div className="space-y-3 max-h-86.5 overflow-y-auto pr-2 custom-scrollbar">
                             {cart.length === 0 ? (
                                 <div className="text-center py-12 border-2 border-dashed border-gray-100 dark:border-gray-800 rounded-3xl">
                                     <Package className="w-12 h-12 text-gray-200 dark:text-gray-800 mx-auto mb-3" />
@@ -462,17 +549,52 @@ export function CheckoutModal({ isOpen, onClose, bcvRate }: { isOpen: boolean, o
                         </div>
 
                         {selectedMethod && PAYMENT_DETAILS[selectedMethod] && (
-                            <div className="bg-indigo-600 p-5 rounded-2xl text-white shadow-xl shadow-indigo-500/10 space-y-2 relative overflow-hidden">
-                                <div className="relative z-10">
-                                    <p className="text-[11px] font-bold text-indigo-200 uppercase tracking-widest mb-2">
-                                        {PAYMENT_DETAILS[selectedMethod].label}
-                                    </p>
-                                    <p className="text-sm font-bold">{PAYMENT_DETAILS[selectedMethod].info}</p>
-                                    {PAYMENT_DETAILS[selectedMethod].extra && (
-                                        <p className="text-sm">{PAYMENT_DETAILS[selectedMethod].extra}</p>
+                            <div className="bg-linear-to-br from-indigo-600 via-indigo-700 to-purple-700 p-5 rounded-2xl text-white shadow-xl shadow-indigo-500/20 space-y-3 relative overflow-hidden">
+                                <div className="relative z-10 space-y-2.5">
+                                    <div className="flex items-center justify-between">
+                                        <p className="text-[11px] font-bold text-indigo-200 uppercase tracking-widest">
+                                            {PAYMENT_DETAILS[selectedMethod].label}
+                                        </p>
+                                        {PAYMENT_DETAILS[selectedMethod].badge && (
+                                            <span className="text-[10px] font-extrabold px-2 py-0.5 rounded-full bg-white/20 backdrop-blur-xs">
+                                                {PAYMENT_DETAILS[selectedMethod].badge}
+                                            </span>
+                                        )}
+                                    </div>
+
+                                    {PAYMENT_DETAILS[selectedMethod].fields ? (
+                                        <div className="grid grid-cols-2 gap-2 pt-0.5">
+                                            {PAYMENT_DETAILS[selectedMethod].fields?.map((f, i) => (
+                                                <div key={i} className="bg-white/10 rounded-xl p-2.5 backdrop-blur-xs">
+                                                    <span className="block text-[10px] font-semibold text-indigo-200 uppercase">{f.title}</span>
+                                                    <span className="text-xs font-bold text-white break-all">{f.val}</span>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    ) : (
+                                        <div className="space-y-1">
+                                            <p className="text-sm font-bold">{PAYMENT_DETAILS[selectedMethod].info}</p>
+                                            {PAYMENT_DETAILS[selectedMethod].extra && (
+                                                <p className="text-xs text-indigo-200">{PAYMENT_DETAILS[selectedMethod].extra}</p>
+                                            )}
+                                        </div>
+                                    )}
+
+                                    {PAYMENT_DETAILS[selectedMethod].copyText && (
+                                        <button
+                                            type="button"
+                                            onClick={() => {
+                                                navigator.clipboard.writeText(PAYMENT_DETAILS[selectedMethod].copyText || "");
+                                                toast.success("¡Datos copiados al portapapeles!");
+                                            }}
+                                            className="cursor-pointer mt-1 w-full flex items-center justify-center gap-2 py-2 px-3 rounded-xl bg-white/15 hover:bg-white/25 text-xs font-bold text-white transition-colors"
+                                        >
+                                            <Copy className="w-3.5 h-3.5" />
+                                            Copiar datos de pago
+                                        </button>
                                     )}
                                 </div>
-                                <div className="absolute top-0 right-0 w-24 h-24 bg-white/10 rounded-full -mr-10 -mt-10 blur-2xl" />
+                                <div className="absolute top-0 right-0 w-28 h-28 bg-white/10 rounded-full -mr-10 -mt-10 blur-2xl pointer-events-none" />
                             </div>
                         )}
 
@@ -536,7 +658,7 @@ export function CheckoutModal({ isOpen, onClose, bcvRate }: { isOpen: boolean, o
 
                         <div className="space-y-2">
                             <h3 className="text-2xl font-black text-gray-900 dark:text-white">¡Gracias por tu compra!</h3>
-                            <p className="text-gray-500 dark:text-gray-400 max-w-[280px] mx-auto text-sm">
+                            <p className="text-gray-500 dark:text-gray-400 max-w-70 mx-auto text-sm">
                                 Tu pedido ha sido enviado con éxito y está siendo procesado.
                                 <br />
                                 Total a pagar: <strong className="text-indigo-600">{formatCurrency(finalTotals.usd)}</strong>
@@ -545,7 +667,7 @@ export function CheckoutModal({ isOpen, onClose, bcvRate }: { isOpen: boolean, o
 
                         <div className="bg-white dark:bg-gray-900 border border-gray-100 dark:border-gray-800 rounded-3xl p-6 shadow-sm space-y-4">
                             <p className="text-xs font-bold text-gray-400 uppercase tracking-widest">¿Qué sigue?</p>
-                            
+
                             <button
                                 onClick={() => setShowTicket(true)}
                                 className="inline-flex items-center justify-center gap-3 bg-gray-100 dark:bg-gray-800 text-gray-900 dark:text-white px-8 py-4 rounded-2xl font-bold hover:bg-gray-200 dark:hover:bg-gray-700 transition-all w-full mb-2"
@@ -554,7 +676,7 @@ export function CheckoutModal({ isOpen, onClose, bcvRate }: { isOpen: boolean, o
                             </button>
 
                             <a
-                                href={formatWhatsAppLink(process.env.NEXT_PUBLIC_BUSINESS_PHONE || "", `Hola, acabo de realizar el pedido web.\n\n👤 *Cliente:* ${clientData.name}\n📧 *Correo:* ${clientData.email}\n🚚 *Entrega:* ${finalTotals.method}${finalTotals.fee > 0 ? ` ($${finalTotals.fee.toFixed(2)})` : ''}\n💰 *Total:* ${finalTotals.bs.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs.\n🛒 *Monto USD:* ${formatCurrency(finalTotals.usd)}\n\n_Favor confirmar recepción del pago._`)}
+                                href={formatWhatsAppLink(config.business_info.phone || "", `Hola, acabo de realizar el pedido web.\n\n👤 *Cliente:* ${clientData.name}\n📧 *Correo:* ${clientData.email}\n🚚 *Entrega:* ${finalTotals.method}${finalTotals.fee > 0 ? ` ($${finalTotals.fee.toFixed(2)})` : ''}\n💰 *Total:* ${finalTotals.bs.toLocaleString('es-VE', { minimumFractionDigits: 2 })} Bs.\n🛒 *Monto USD:* ${formatCurrency(finalTotals.usd)}\n\n_Favor confirmar recepción del pago._`)}
                                 target="_blank"
                                 className="inline-flex items-center justify-center gap-3 bg-[#25D366] text-white px-8 py-4 rounded-2xl font-bold hover:bg-[#128C7E] shadow-xl shadow-green-500/20 active:scale-95 transition-all w-full"
                             >

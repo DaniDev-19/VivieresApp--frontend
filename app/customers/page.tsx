@@ -191,8 +191,64 @@ export default function CustomersPage() {
                 </div>
             </div>
 
-            {/* Table */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            {/* Mobile Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+                {isLoading ? (
+                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        Cargando clientes...
+                    </div>
+                ) : customers?.length === 0 ? (
+                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        No hay clientes registrados.
+                    </div>
+                ) : (
+                    customers?.map((customer) => (
+                        <div key={customer.id} className="rounded-2xl border border-gray-200 bg-white p-3.5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
+                            <div className="flex items-start justify-between gap-2">
+                                <div className="min-w-0">
+                                    <h3 className="text-sm font-bold text-gray-900 dark:text-white truncate">{customer.name}</h3>
+                                    <p className="mt-0.5 flex items-center gap-1 text-xs text-gray-500">
+                                        <CreditCard className="h-3.5 w-3.5 shrink-0" />
+                                        {customer.cedula}
+                                    </p>
+                                </div>
+                                <div className="flex shrink-0 items-center gap-1">
+                                    <button onClick={() => handleWhatsApp(customer.phone)} className="cursor-pointer rounded-lg p-2 text-green-600 hover:bg-green-50 dark:text-green-500" title="WhatsApp">
+                                        <MessageCircle className="h-4 w-4" />
+                                    </button>
+                                    <button onClick={() => handleEdit(customer)} className="cursor-pointer rounded-lg p-2 text-indigo-600 hover:bg-indigo-50 dark:text-indigo-400" title="Editar">
+                                        <Edit className="h-4 w-4" />
+                                    </button>
+                                    <button onClick={() => handleDeleteClick(customer.id)} className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400" title="Eliminar">
+                                        <Trash2 className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                            <div className="mt-2.5 space-y-1 rounded-xl bg-gray-50 p-2.5 text-xs text-gray-600 dark:bg-gray-800/60 dark:text-gray-300">
+                                <div className="flex items-center gap-1.5">
+                                    <Phone className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                    <span>{customer.phone}</span>
+                                </div>
+                                {customer.email && (
+                                    <div className="flex items-center gap-1.5 truncate">
+                                        <Mail className="h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                        <span className="truncate">{customer.email}</span>
+                                    </div>
+                                )}
+                                {customer.address && (
+                                    <div className="flex items-start gap-1.5">
+                                        <MapPin className="mt-0.5 h-3.5 w-3.5 shrink-0 text-gray-400" />
+                                        <span>{customer.address}</span>
+                                    </div>
+                                )}
+                            </div>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
                         <thead className="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-300">

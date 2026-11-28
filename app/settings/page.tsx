@@ -6,6 +6,7 @@ import api from "@/lib/api";
 import { Download, QrCode, Percent, Users, Loader2, Printer, CheckCircle2 } from "lucide-react";
 import Link from "next/link";
 import { toast } from "sonner";
+import { BusinessConfigForm } from "@/components/settings/BusinessConfigForm";
 
 export default function SettingsPage() {
     const [printerWidth, setPrinterWidth] = useState<"80mm" | "58mm">("80mm");
@@ -65,6 +66,9 @@ export default function SettingsPage() {
             </div>
 
             <div className="grid gap-6">
+                {/* Business & Payment Persistent Config */}
+                <BusinessConfigForm />
+
                 {/* Printer Configuration Section */}
                 <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">
                     <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-6">

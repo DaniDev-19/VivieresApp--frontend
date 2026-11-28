@@ -9,6 +9,8 @@ import axios from "axios";
 import api from "@/lib/api";
 import { toast } from "sonner";
 import type { Return } from "@/types";
+import { formatBs } from "@/lib/ticketFormat";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 interface ReturnTicketProps {
     returnData: Return;
@@ -18,6 +20,8 @@ interface ReturnTicketProps {
 }
 
 export function ReturnTicket({ returnData, rates, onClose, customerEmail }: ReturnTicketProps) {
+    const { config } = useBusinessConfig();
+    const biz = config.business_info;
     const effectiveRate = rates?.BCV || 0;
 
     const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
@@ -40,7 +44,8 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
             const renderResponse = await axios.post("/api/render-ticket", {
                 type: "return",
                 returnData,
-                rates
+                rates,
+                businessConfig: biz,
             });
             const htmlContent = renderResponse.data.html;
             await api.post("/emails/send-custom", {
@@ -131,24 +136,28 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
             doc.line(MARGIN, yPos, pageWidth - MARGIN, yPos);
         };
 
-        const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP";
+        const businessName = biz.name || "VIVERES APP";
+        const businessAddress = biz.address || "Venezuela";
         const hTitle = centerText(businessName.toUpperCase(), y, is58mm ? 7.5 : 8, true);
         y += hTitle + 1;
-        centerText("DEVOLUCIÓN", y, is58mm ? 8 : 9, true); y += 3.5;
-        const hDesc = centerText(process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\"", y, is58mm ? 5 : 5.5);
+        // NOTA SENIAT: Comprobante de devolución interno (no fiscal) hasta conectar imprenta digital autorizada.
+        centerText("COMPROBANTE DE DEVOLUCIÓN", y, is58mm ? 6.8 : 7.5, true); y += 3.5;
+        const hDesc = centerText(biz.description || "\"Calidad y servicio a tu puerta\"", y, is58mm ? 5 : 5.5);
         y += hDesc + 1.1;
 
         drawDashedDivider(y);
         y += 2.5;
 
-        centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
-        centerText(`REF: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, is58mm ? 7 : 7.5, true); y += 3.5;
+        centerText(`RIF: ${biz.rif || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
+        const hAddr = centerText(`DIR: ${businessAddress}`, y, is58mm ? 5.5 : 6);
+        y += hAddr + 0.8;
+        centerText(`TEL: ${biz.phone || "0412-1234567"}`, y, is58mm ? 6.5 : 7, true); y += 3.5;
         drawDashedDivider(y);
         y += 3;
 
         const dateFormatted = `${new Date(returnData.created_at).toLocaleDateString('es-VE')} ${new Date(returnData.created_at).toLocaleTimeString('es-VE')}`;
-        rowText(`DEVOLUCIÓN: #${returnData.id.toString().padStart(6, '0')}`, dateFormatted, y, is58mm ? 7 : 7.5, true); y += 3.5;
-        leftText(`VENTA ORIGINAL: #${returnData.sale_id.toString().padStart(6, '0')}`, y, 7, true); y += 3;
+        rowText(`DEVOLUCIÓN: #DEV-${returnData.id.toString().padStart(6, '0')}`, dateFormatted, y, is58mm ? 6.8 : 7.2, true); y += 3.5;
+        leftText(`COMPROBANTE AFECTADO: #${returnData.sale_id.toString().padStart(6, '0')}`, y, 7, true); y += 3;
 
         if (returnData.credit_note_code) {
             leftText(`NOTA DE CRÉDITO: ${returnData.credit_note_code}`, y, 7, true); y += 3;
@@ -156,7 +165,8 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
         leftText(`MÉTODO: ${returnData.refund_method === 'cash' ? 'EFECTIVO' : returnData.refund_method === 'credit_note' ? 'NOTA DE CRÉDITO' : 'MÉTODO ORIGINAL'}`, y, 7); y += 3;
 
         if (returnData.reason) {
-            leftText(`MOTIVO: ${returnData.reason}`, y, 7); y += 3;
+            const hReason = leftText(`MOTIVO: ${returnData.reason}`, y, 7);
+            y += hReason + 1;
         }
 
         drawDashedDivider(y);
@@ -165,8 +175,8 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
         doc.setFont("courier", "bold");
         doc.setFontSize(7);
         doc.text("PRODUCTO", MARGIN, y);
-        doc.text("CNT", is58mm ? 33 : 42, y);
-        const subH = "SUBTOTAL";
+        doc.text("CNT", is58mm ? 30 : 38, y);
+        const subH = "TOTAL (Bs.)";
         const subHW = doc.getStringUnitWidth(subH) * 7 / doc.internal.scaleFactor;
         doc.text(subH, pageWidth - MARGIN - subHW, y);
         y += 1.5;
@@ -174,34 +184,40 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
         y += 3;
 
         returnData.items.forEach((item) => {
+            const unitPriceBs = item.unit_price_usd * effectiveRate;
+            const itemTotalBs = item.subtotal_usd * effectiveRate;
+
             doc.setFont("courier", "normal");
-            doc.setFontSize(7.5);
+            doc.setFontSize(7.2);
 
-            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, is58mm ? 29 : 38);
+            const splitName = doc.splitTextToSize(item.product_name || `Item #${item.product_id}`, is58mm ? 27 : 35);
             doc.text(splitName, MARGIN, y);
-            doc.text(item.quantity.toString(), is58mm ? 35 : 44, y);
+            doc.text(item.quantity.toString(), is58mm ? 31.5 : 39.5, y);
 
-            const priceStr = `$${item.subtotal_usd.toFixed(2)}`;
-            const priceWidth = doc.getStringUnitWidth(priceStr) * 7.5 / doc.internal.scaleFactor;
-            doc.text(priceStr, pageWidth - MARGIN - priceWidth, y);
+            const bsStr = formatBs(itemTotalBs);
+            const bsWidth = doc.getStringUnitWidth(bsStr) * 7.2 / doc.internal.scaleFactor;
+            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y);
 
-            let lineHeight = splitName.length * (7.5 * 0.352778 * 1.15);
+            let lineHeight = splitName.length * (7.2 * 0.352778 * 1.15);
             if (lineHeight < 3.2) lineHeight = 3.2;
 
-            const bsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(item.subtotal_usd * effectiveRate)}`;
-            const bsWidth = doc.getStringUnitWidth(bsStr) * 6.5 / doc.internal.scaleFactor;
-            doc.setFontSize(6.5);
-            doc.text(bsStr, pageWidth - MARGIN - bsWidth, y + lineHeight);
+            doc.setFontSize(6);
+            doc.setFont("courier", "italic");
+            const subLine = item.barcode
+                ? `P.U: ${formatBs(unitPriceBs)} | Cód: ${item.barcode}`
+                : `P.U: ${formatBs(unitPriceBs)}`;
+            doc.text(subLine, MARGIN, y + lineHeight);
+            doc.setFont("courier", "normal");
+            lineHeight += 2.6;
 
-            y += lineHeight + 2.5;
+            y += lineHeight + 1.8;
         });
 
         drawDashedDivider(y);
         y += 3;
 
-        rowText("TOTAL REEMBOLSO:", `$${returnData.total_refund_usd.toFixed(2)}`, y, 8.5, true); y += 3.8;
-        const totalBsStr = `Bs. ${new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(returnData.total_refund_usd * effectiveRate)}`;
-        rightText(totalBsStr, y, 7.5, true); y += 4.5;
+        const hTot = rowText("TOTAL NOTA DE CRÉDITO:", formatBs(returnData.total_refund_usd * effectiveRate), y, 7.8, true);
+        y += hTot + 2.5;
 
         try {
             const barcodeCanvas = document.querySelector('#return-ticket-barcode canvas') as HTMLCanvasElement;
@@ -229,6 +245,7 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
         drawDashedDivider(y);
         y += 2.5;
         centerText("¡COMPROBANTE DE DEVOLUCIÓN!", y, 7.5, true); y += 3.5;
+        // NOTA SENIAT: Documento no fiscal - Control interno.
         doc.setFont("courier", "italic");
         centerText("Powered by ViveresApp", y, is58mm ? 5.5 : 6.5); y += 2.5;
 
@@ -296,11 +313,13 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
                 <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar px-4 py-3 bg-neutral-50/50">
                     <div className="ticket-body mx-auto max-w-65 flex flex-col items-center text-center font-mono text-[10px] text-black leading-tight bg-white p-3 border border-gray-200 rounded shadow-sm">
                         <div className="mb-1.5 w-full">
-                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
-                            <h3 className="text-xs font-bold uppercase text-red-600 mb-0.5">DEVOLUCIÓN</h3>
-                            <p className="text-[9px] text-gray-500 italic mb-1.5">{process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "\"Calidad y servicio a tu puerta\""}</p>
-                            <div className="border-y border-dashed border-gray-400 py-0.5 uppercase font-bold text-[8.5px]">
-                                RIF: {process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"} <br /> REF: {process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}
+                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{biz.name || "Víveres App"}</h2>
+                            <h3 className="text-xs font-bold uppercase text-red-600 mb-0.5">COMPROBANTE DE DEVOLUCIÓN</h3>
+                            <p className="text-[9px] text-gray-500 italic mb-1.5">{biz.description || "\"Calidad y servicio a tu puerta\""}</p>
+                            <div className="border-y border-dashed border-gray-400 py-1 uppercase text-[8px] space-y-0.5">
+                                <div className="font-bold">RIF: {biz.rif || "J-12345678-9"}</div>
+                                <div className="text-[7.5px] font-normal text-gray-700 leading-tight">DIR: {biz.address || "Venezuela"}</div>
+                                <div className="font-bold">TEL: {biz.phone || "0412-1234567"}</div>
                             </div>
                         </div>
 
@@ -310,7 +329,7 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
                         </div>
 
                         <div className="w-full bg-red-50 border border-red-200 rounded p-1 mb-1.5 text-left">
-                            <div className="text-[8.5px] font-bold">VENTA ORIGINAL: #{returnData.sale_id.toString().padStart(6, '0')}</div>
+                            <div className="text-[8.5px] font-bold">COMPROBANTE AFECTADO: #{returnData.sale_id.toString().padStart(6, '0')}</div>
                         </div>
 
                         {returnData.credit_note_code && (
@@ -335,24 +354,21 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
                             <div className="flex w-full text-[8.5px] font-bold border-b border-gray-300 mb-1 pb-0.5">
                                 <span className="w-[50%] text-left">PRODUCTO</span>
                                 <span className="w-[15%] text-center">CNT</span>
-                                <span className="w-[35%] text-right">SUBTOTAL</span>
+                                <span className="w-[35%] text-right">TOTAL (Bs.)</span>
                             </div>
                             {returnData.items.map((item, idx) => {
-                                const itemTotal = item.subtotal_usd;
+                                const unitPriceBs = item.unit_price_usd * effectiveRate;
+                                const itemTotalBs = item.subtotal_usd * effectiveRate;
                                 return (
                                     <div key={idx} className="flex flex-col w-full py-0.5 text-[9px] border-b border-dotted border-gray-200 last:border-0">
                                         <div className="flex w-full justify-between items-start">
                                             <span className="w-[50%] text-left wrap-break-word pr-1 font-medium leading-tight">{item.product_name || `Item #${item.product_id}`}</span>
                                             <span className="w-[15%] text-center">{item.quantity}</span>
-                                            <span className="w-[35%] text-right font-bold">${itemTotal.toFixed(2)}</span>
+                                            <span className="w-[35%] text-right font-bold">{formatBs(itemTotalBs)}</span>
                                         </div>
-                                        {item.barcode && (
-                                            <div className="flex w-full justify-between">
-                                                <span className="text-left text-[7.5px] italic text-gray-500">Cód: {item.barcode}</span>
-                                            </div>
-                                        )}
-                                        <div className="flex w-full justify-end">
-                                            <span className="text-[7.5px] text-gray-500 italic">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(itemTotal * effectiveRate)}</span>
+                                        <div className="flex w-full justify-between text-[7.5px] italic text-gray-500">
+                                            <span>P.U: {formatBs(unitPriceBs)}</span>
+                                            {item.barcode && <span>Cód: {item.barcode}</span>}
                                         </div>
                                     </div>
                                 );
@@ -360,11 +376,8 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
                         </div>
 
                         <div className="w-full flex justify-between items-center mt-1 border-t-2 border-red-400 pt-1.5">
-                            <span className="text-[10px] font-black text-red-600 uppercase">TOTAL REEMBOLSO:</span>
-                            <div className="text-right">
-                                <span className="block text-[12px] font-black text-red-600">${returnData.total_refund_usd.toFixed(2)}</span>
-                                <span className="block text-[8.5px] font-bold text-gray-700">Bs. {new Intl.NumberFormat('es-VE', { minimumFractionDigits: 2 }).format(returnData.total_refund_usd * effectiveRate)}</span>
-                            </div>
+                            <span className="text-[9.5px] font-black text-red-600 uppercase">TOTAL NOTA DE CRÉDITO:</span>
+                            <span className="text-[11px] font-black text-red-600">{formatBs(returnData.total_refund_usd * effectiveRate)}</span>
                         </div>
 
                         <div className="w-full mt-2 flex flex-col items-center gap-1 pt-1.5 border-t border-dashed border-gray-400">
@@ -383,8 +396,9 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
                                     value={JSON.stringify({
                                         id: returnData.id,
                                         type: 'return',
-                                        sale_id: returnData.sale_id,
-                                        total: returnData.total_refund_usd,
+                                        rif: biz.rif || "",
+                                        factura_afectada: `#${returnData.sale_id.toString().padStart(6, '0')}`,
+                                        total: formatBs(returnData.total_refund_usd * effectiveRate),
                                         date: returnData.created_at
                                     })}
                                     size={70}
@@ -392,6 +406,7 @@ export function ReturnTicket({ returnData, rates, onClose, customerEmail }: Retu
                                 />
                                 <p className="text-[7.5px] text-gray-400 mt-0.5">Escanea para verificar</p>
                                 <p className="text-[6.5px] text-gray-400 mt-1 font-bold uppercase tracking-wider">¡Gracias por su preferencia!</p>
+                                {/* NOTA SENIAT: Documento no fiscal · Control interno */}
                                 <p className="text-[6px] text-gray-300 mt-1 font-semibold uppercase tracking-widest">Powered by ViveresApp</p>
                             </div>
                         </div>

@@ -11,8 +11,26 @@ Ingeniero de Frontend: **DaniDev**
 Para evitar la complejidad innecesaria de Redux, utilizamos **Zustand**. Tenemos tiendas (stores) separadas por preocupación:
 
 - **`useAuthStore`**: Maneja el token JWT, los datos del usuario logueado y el estado de sesión.
-- **`useCartStore`**: Gestiona el carrito del Punto de Venta (POS), permitiendo sumar, restar y calcular subtotales en tiempo real.
-- **`useConfigStore`**: Configuración de moneda predeterminada y preferencias de UI (modo oscuro/claro).
+- **`useSalesStore`**: Gestiona el carrito del Punto de Venta (POS), tasas (BCV y Paralelo/USDT), moneda de visualización (`USD`, `BCV`, `USDT`) y cálculos reactivos en tiempo real.
+- **`usePublicStore`**: Carrito del catálogo público web.
+- **`useUIStore`**: Preferencias de interfaz (estado colapsado/abierto de la barra lateral).
+
+---
+
+## ⚙️ Configuración Dinámica del Negocio (`useBusinessConfig`)
+
+Para independizar el sistema de variables de entorno estáticas en cada despliegue, el frontend implementa el hook `useBusinessConfig`:
+- **Consumo Centralizado**:
+  - `CheckoutModal`: Presenta al cliente las cuentas actualizadas de Pago Móvil, Zelle, Binance, Zinli, etc.
+  - `ContactSection` y `PublicFooter`: Renderizan teléfono, WhatsApp, dirección y redes sociales actualizadas.
+  - `SaleTicket`, `ReturnTicket` y `ExchangeTicket`: Generan encabezados comerciales, enlaces de WhatsApp y códigos QR de validación con los datos vigentes del comercio.
+  - `POST /api/render-ticket`: Envía la configuración activa para el renderizado del comprobante enviado por email.
+- **Formulario Administrativo (`/settings`)**:
+  - Los administradores (`ADMIN`) pueden modificar en tiempo real:
+    - Información del negocio (Nombre, RIF, Teléfono, Dirección, Email, Instagram).
+    - Datos bancarios y billeteras digitales (Pago Móvil, Zelle, Binance Pay ID, Zinli, PayPal, AirTM).
+    - Tarifas de despacho (Delivery estándar y extendido).
+  - Al guardar, los cambios se propagan de inmediato a toda la aplicación invalidando la caché de React Query.
 
 ---
 
@@ -39,15 +57,18 @@ Utilizamos `@tanstack/react-query` para gestionar la comunicación con la API:
 
 ---
 
-## 🎨 Sistema de Diseño y UI
+## 🎨 Sistema de Diseño, Mobile-First y PWA
 
-- **Tailwind CSS 4**: Utilizamos variables CSS nativas para el sistema de colores, permitiendo cambiar el tema de la aplicación fácilmente.
-- **Componentes Atómicos**:
-  - `components/ui`: Los bloques básicos (Button, Input, Badge) basados en Radix UI.
-  - `components/shared`: Componentes más complejos como Tablas con paginación o Selectores de moneda.
-- **Responsividad**: La app utiliza un sistema de `Grid` y `Flexbox` que se adapta a:
-  - Pantallas de Escritorio (Administración)
-  - Tablets (Punto de Venta Móvil)
+- **Tailwind CSS 4**: Variables CSS nativas para tema claro/oscuro y diseño **mobile-first**.
+- **Navegación Adaptativa**:
+  - **Escritorio (`>= lg`)**: `Sidebar` lateral colapsable + `Header` completo con saludo, usuario/rol, badge de tasas (`RatesBadgeDropdown`), notificaciones, botón de ayuda (`/help`) y cambio de tema.
+  - **Móvil (`< lg`)**: `MobileBottomNav` fijo inferior con los 4 accesos principales del rol + menú desplegable "Más", header compacto y tablas convertidas automáticamente en tarjetas apiladas sin scroll horizontal.
+- **PWA Instalable**:
+  - `public/manifest.json` (`start_url: "/login?source=pwa"`), `public/sw.js` y `PwaManager` (escucha `beforeinstallprompt` y oculta el banner automáticamente si ya está instalada).
+  - En modo `standalone` (PWA), la raíz `/` redirige a `/login` si no hay sesión activa.
+- **Comprobantes y Privacidad en POS**:
+  - `SaleTicket`, `ReturnTicket`, `ExchangeTicket` y sus plantillas de correo usan `lib/ticketFormat.ts` para mostrar todos los montos exclusivamente en **Bolívares (`Bs.`)** a 2 decimales.
+  - `ProductDetailModal` en modo `posMode` oculta costos, márgenes y ofertas cuando se consulta desde caja.
 
 ---
 

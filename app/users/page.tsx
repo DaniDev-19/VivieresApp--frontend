@@ -179,8 +179,93 @@ export default function UsersPage() {
                 )}
             </div>
 
-            {/* Users List */}
-            <div className="rounded-xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
+            {/* Mobile Users Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+                {isLoading ? (
+                    <div className="rounded-xl border border-gray-100 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        <Loader2 className="h-6 w-6 animate-spin mx-auto mb-2" />
+                        Cargando usuarios...
+                    </div>
+                ) : users?.length === 0 ? (
+                    <div className="rounded-xl border border-gray-100 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        No se encontraron usuarios
+                    </div>
+                ) : (
+                    users?.map((user: any) => (
+                        <div key={user.id} className="rounded-2xl border border-gray-100 bg-white p-3.5 shadow-xs dark:border-gray-800 dark:bg-gray-900">
+                            <div className="flex items-center justify-between gap-3">
+                                <div className="flex items-center gap-3 min-w-0">
+                                    <div className="h-10 w-10 shrink-0 rounded-full bg-indigo-100 dark:bg-indigo-900/30 flex items-center justify-center text-indigo-600 dark:text-indigo-400 font-bold uppercase">
+                                        {user.username.slice(0, 2)}
+                                    </div>
+                                    <div className="min-w-0">
+                                        <p className="font-bold text-sm text-gray-900 dark:text-white truncate">{user.username}</p>
+                                        <p className="text-xs text-gray-500 truncate">{user.email}</p>
+                                    </div>
+                                </div>
+                                <span className={`shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium ${user.is_active
+                                    ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                                    : 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400'
+                                }`}>
+                                    {user.is_active ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                                    {user.is_active ? 'Activo' : 'Inactivo'}
+                                </span>
+                            </div>
+                            <div className="mt-3 flex items-center justify-between border-t border-gray-100 pt-2.5 dark:border-gray-800">
+                                <span className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-medium ${user.role === 'admin'
+                                    ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400'
+                                    : user.role === 'inventory_manager'
+                                        ? 'bg-orange-100 text-orange-700 dark:bg-orange-900/30 dark:text-orange-400'
+                                        : user.role === 'delivery'
+                                            ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400'
+                                            : 'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400'
+                                }`}>
+                                    {user.role === 'admin' ? <Shield className="h-3 w-3" /> : <UserIcon className="h-3 w-3" />}
+                                    {user.role === 'admin' ? 'Administrador' :
+                                        user.role === 'inventory_manager' ? 'Gerente Inv.' :
+                                            user.role === 'delivery' ? 'Repartidor' : 'Cajero'}
+                                </span>
+                                <div className="flex items-center gap-1">
+                                    <button onClick={() => handleEdit(user)} className="cursor-pointer p-2 text-gray-400 hover:text-indigo-600 rounded-lg" title="Editar">
+                                        <Edit2 className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            if (user.id === currentUser?.id) {
+                                                toast.error("No puedes desactivar tu propio usuario");
+                                                return;
+                                            }
+                                            toggleStatusMutation.mutate({ id: user.id, is_active: !user.is_active });
+                                        }}
+                                        disabled={user.id === currentUser?.id}
+                                        className={`p-2 rounded-lg ${user.id === currentUser?.id ? "text-gray-300 cursor-not-allowed" : "text-gray-400 hover:text-orange-600 cursor-pointer"}`}
+                                        title={user.is_active ? "Desactivar" : "Activar"}
+                                    >
+                                        <Power className="h-4 w-4" />
+                                    </button>
+                                    <button
+                                        onClick={() => {
+                                            if (user.id === currentUser?.id) {
+                                                toast.error("No puedes eliminar tu propio usuario");
+                                                return;
+                                            }
+                                            confirmDelete(user);
+                                        }}
+                                        disabled={user.id === currentUser?.id}
+                                        className={`p-2 rounded-lg ${user.id === currentUser?.id ? "text-gray-300 cursor-not-allowed" : "text-gray-400 hover:text-red-600 cursor-pointer"}`}
+                                        title="Eliminar"
+                                    >
+                                        <Trash2 className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {/* Desktop Users List (>= md) */}
+            <div className="hidden md:block rounded-xl border border-gray-100 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900 overflow-hidden">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm">
                         <thead className="bg-gray-50 text-gray-500 dark:bg-gray-800/50 dark:text-gray-400">

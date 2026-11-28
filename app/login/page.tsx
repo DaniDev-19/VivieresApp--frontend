@@ -77,19 +77,19 @@ export default function LoginPage() {
     };
 
     return (
-        <div className="flex min-h-screen items-center justify-center bg-gray-50 dark:bg-gray-950 p-4">
+        <div className="flex min-h-dvh items-center justify-center bg-gray-50 dark:bg-gray-950 p-4 sm:p-6">
             <motion.div
                 initial={{ opacity: 0, y: 20 }}
                 animate={{ opacity: 1, y: 0 }}
                 transition={{ duration: 0.5 }}
                 className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl dark:bg-gray-900"
             >
-                <div className="bg-indigo-600 p-8 text-center text-white">
-                    <h2 className="text-3xl font-bold">ViveresApp</h2>
-                    <p className="mt-2 text-indigo-100">Bienvenido de nuevo</p>
+                <div className="bg-indigo-600 p-6 text-center text-white sm:p-8">
+                    <h2 className="text-2xl font-bold sm:text-3xl">ViveresApp</h2>
+                    <p className="mt-1.5 text-sm text-indigo-100 sm:mt-2 sm:text-base">Bienvenido de nuevo</p>
                 </div>
 
-                <div className="p-8">
+                <div className="p-6 sm:p-8">
                     <form onSubmit={handleSubmit} className="space-y-6">
                         <div>
                             <label className="mb-2 block text-sm font-medium text-gray-700 dark:text-gray-300">

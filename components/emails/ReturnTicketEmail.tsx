@@ -1,4 +1,5 @@
 import React from "react";
+import { formatBs } from "@/lib/ticketFormat";
 
 interface ReturnTicketEmailProps {
     returnData: {
@@ -22,6 +23,7 @@ interface ReturnTicketEmailProps {
     businessDescription?: string;
     businessRif?: string;
     businessPhone?: string;
+    businessAddress?: string;
 }
 
 export function ReturnTicketEmail({
@@ -30,7 +32,8 @@ export function ReturnTicketEmail({
     businessName = "Víveres App",
     businessDescription = "Control de Ventas & Facturación",
     businessRif = "J-00000000-0",
-    businessPhone = "0416-7659711"
+    businessPhone = "0416-7659711",
+    businessAddress = "Venezuela"
 }: ReturnTicketEmailProps) {
     const effectiveRate = rates?.BCV || 0;
     const formattedDate = new Date(returnData.created_at).toLocaleDateString("es-VE", {
@@ -77,7 +80,12 @@ export function ReturnTicketEmail({
                 <div style={styles.header}>
                     <h1 style={styles.headerTitle}>{businessName.toUpperCase()}</h1>
                     <p style={styles.headerSub}>{businessDescription}</p>
-                    <span style={styles.badge}>DEVOLUCIÓN</span>
+                    <p style={{ ...styles.headerSub, marginTop: "6px", fontSize: "11px" }}>
+                        RIF: {businessRif} | TEL: {businessPhone}
+                    </p>
+                    <p style={{ ...styles.headerSub, fontSize: "10px", opacity: "0.85" }}>{businessAddress}</p>
+                    {/* NOTA SENIAT: Comprobante de control interno hasta homologación con imprenta autorizada */}
+                    <span style={styles.badge}>COMPROBANTE DE DEVOLUCIÓN</span>
                 </div>
                 <div style={styles.content}>
                     <h2 style={styles.greeting}>Confirmación de Devolución</h2>
@@ -96,7 +104,7 @@ export function ReturnTicketEmail({
                                 </div>
                             </div>
                             <div style={{ textAlign: "right" as const }}>
-                                <div style={styles.infoBoxLabel}>Venta Original</div>
+                                <div style={styles.infoBoxLabel}>Factura Afectada</div>
                                 <div style={styles.infoBoxValue}>#{returnData.sale_id.toString().padStart(6, "0")}</div>
                             </div>
                         </div>
@@ -143,6 +151,7 @@ export function ReturnTicketEmail({
                         </thead>
                         <tbody>
                             {returnData.items.map((item, idx) => {
+                                const unitPriceBs = item.unit_price_usd * effectiveRate;
                                 const totalBs = item.subtotal_usd * effectiveRate;
                                 return (
                                     <tr key={idx}>
@@ -151,17 +160,12 @@ export function ReturnTicketEmail({
                                                 {item.product_name || `Producto #${item.product_id}`}
                                             </p>
                                             <p style={{ fontSize: "10px", color: "#9ca3af", margin: "2px 0 0 0" }}>
-                                                ${item.unit_price_usd.toFixed(2)} / unidad
+                                                {formatBs(unitPriceBs)} / unidad
                                             </p>
                                         </td>
                                         <td style={{ ...styles.tdRight, textAlign: "center" as const }}>{item.quantity}</td>
                                         <td style={{ ...styles.tdRight, fontWeight: "bold" }}>
-                                            ${item.subtotal_usd.toFixed(2)}
-                                            {effectiveRate > 0 && (
-                                                <span style={{ display: "block", fontSize: "9px", color: "#6b7280", fontWeight: "normal", marginTop: "2px" }}>
-                                                    Bs. {new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2 }).format(totalBs)}
-                                                </span>
-                                            )}
+                                            {formatBs(totalBs)}
                                         </td>
                                     </tr>
                                 );
@@ -173,14 +177,9 @@ export function ReturnTicketEmail({
                     <table style={{ width: "100%", marginTop: "10px" }}>
                         <tbody>
                             <tr style={styles.totalRow}>
-                                <td style={styles.totalLabel}>Total Reembolso:</td>
+                                <td style={styles.totalLabel}>Total Nota de Crédito:</td>
                                 <td style={styles.totalValue}>
-                                    ${returnData.total_refund_usd.toFixed(2)}
-                                    {effectiveRate > 0 && (
-                                        <span style={{ display: "block", fontSize: "13px", color: "#6b7280", fontWeight: "600" }}>
-                                            Bs. {new Intl.NumberFormat("es-VE", { minimumFractionDigits: 2 }).format(returnData.total_refund_usd * effectiveRate)}
-                                        </span>
-                                    )}
+                                    {formatBs(returnData.total_refund_usd * effectiveRate)}
                                 </td>
                             </tr>
                         </tbody>

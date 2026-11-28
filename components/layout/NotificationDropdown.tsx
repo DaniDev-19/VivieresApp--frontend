@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { Bell, Check, Trash2, Info, AlertTriangle, CheckCircle, XCircle } from "lucide-react";
+import { Bell, Check, Trash2, Info, AlertTriangle, CheckCircle, XCircle, RefreshCw } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { formatDistanceToNow } from "date-fns";
@@ -36,17 +36,25 @@ const colorMap: Record<string, string> = {
 export function NotificationDropdown() {
     const queryClient = useQueryClient();
 
-    const { data: notifications = [] } = useQuery({
+    const { data: notifications = [], isFetching: isFetchingList, refetch: refetchList } = useQuery({
         queryKey: ["notifications"],
         queryFn: async () => (await api.get("/notifications/")).data,
-        refetchInterval: 10000,
+        staleTime: 5 * 60 * 1000,
+        refetchOnWindowFocus: false,
     });
 
-    const { data: unreadCount = 0 } = useQuery({
+    const { data: unreadCount = 0, isFetching: isFetchingCount, refetch: refetchCount } = useQuery({
         queryKey: ["notifications-unread-count"],
         queryFn: async () => (await api.get("/notifications/unread-count")).data,
-        refetchInterval: 10000,
+        staleTime: 5 * 60 * 1000,
+        refetchOnWindowFocus: false,
     });
+
+    const isRefreshing = isFetchingList || isFetchingCount;
+    const handleManualRefresh = () => {
+        refetchList();
+        refetchCount();
+    };
 
     const markReadMutation = useMutation({
         mutationFn: async (id: number) => api.put(`/notifications/${id}`, { is_read: true }),
@@ -79,16 +87,29 @@ export function NotificationDropdown() {
             <DropdownMenuContent align="end" className="w-80 p-0 shadow-2xl border-gray-100 dark:border-gray-800">
                 <DropdownMenuLabel className="flex items-center justify-between p-4 bg-gray-50/50 dark:bg-gray-900/50">
                     <span className="font-bold">Notificaciones</span>
-                    {unreadCount > 0 && (
+                    <div className="flex items-center gap-1">
                         <Button
                             variant="ghost"
                             size="sm"
-                            className="h-8 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
-                            onClick={() => markAllReadMutation.mutate()}
+                            disabled={isRefreshing}
+                            className="h-8 px-2 text-xs text-gray-600 hover:text-indigo-600 hover:bg-indigo-50 dark:text-gray-300 dark:hover:bg-indigo-950/40"
+                            onClick={handleManualRefresh}
+                            title="Actualizar notificaciones"
                         >
-                            Marcar todas como leídas
+                            <RefreshCw className={`h-3.5 w-3.5 mr-1 ${isRefreshing ? "animate-spin" : ""}`} />
+                            Actualizar
                         </Button>
-                    )}
+                        {unreadCount > 0 && (
+                            <Button
+                                variant="ghost"
+                                size="sm"
+                                className="h-8 px-2 text-xs text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50"
+                                onClick={() => markAllReadMutation.mutate()}
+                            >
+                                Leer todo
+                            </Button>
+                        )}
+                    </div>
                 </DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <ScrollArea className="h-87.5">

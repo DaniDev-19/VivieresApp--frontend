@@ -6,6 +6,7 @@ import Barcode from "react-barcode";
 import { QRCodeCanvas } from "qrcode.react";
 import { jsPDF } from "jspdf";
 import type { CartItem } from "@/store/publicStore";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 interface WebOrderTicketProps {
     order: {
@@ -26,6 +27,9 @@ interface WebOrderTicketProps {
 }
 
 export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps) {
+    const { config } = useBusinessConfig();
+    const biz = config.business_info;
+
     const buildPDFDoc = (targetHeight?: number): { doc: jsPDF; finalY: number } => {
         const savedPaperWidth = (typeof window !== "undefined" ? localStorage.getItem("printer_paper_width") : "80mm") || "80mm";
         const is58mm = savedPaperWidth === "58mm";
@@ -100,7 +104,7 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
         };
 
         // Header
-        const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP";
+        const businessName = biz.name || process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP";
         const hTitle = centerText(businessName.toUpperCase(), y, is58mm ? 7.5 : 8, true);
         y += hTitle + 1;
         centerText("TICKET DE PEDIDO WEB", y, is58mm ? 7.5 : 8.5, true); y += 3.5;
@@ -108,8 +112,8 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
         drawDashedDivider(y);
         y += 2.5;
 
-        centerText(`RIF: ${process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
-        centerText(`Telf: ${process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, is58mm ? 7 : 7.5, true); y += 3.5;
+        centerText(`RIF: ${biz.rif || process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"}`, y, is58mm ? 7 : 7.5, true); y += 3.2;
+        centerText(`Telf: ${biz.phone || process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}`, y, is58mm ? 7 : 7.5, true); y += 3.5;
         drawDashedDivider(y);
         y += 3;
 
@@ -283,10 +287,10 @@ export function WebOrderTicket({ order, bcvRate, onClose }: WebOrderTicketProps)
                 {/* VISTA PREVIA */}
                 <div id="printable-ticket" className="ticket-body mx-auto max-w-65 flex flex-col items-center text-center font-mono text-[10px] text-black leading-tight bg-white p-3">
                     <div className="mb-1.5 w-full">
-                        <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
+                        <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{biz.name || process.env.NEXT_PUBLIC_BUSINESS_NAME || "Víveres App"}</h2>
                         <h3 className="text-xs font-bold uppercase mb-1">Ticket de Pedido Web</h3>
                         <div className="border-y border-dashed border-gray-400 py-0.5 uppercase font-bold text-[8.5px]">
-                            RIF: {process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"} <br /> Telf: {process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}
+                            RIF: {biz.rif || process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9"} <br /> Telf: {biz.phone || process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567"}
                         </div>
                     </div>
 

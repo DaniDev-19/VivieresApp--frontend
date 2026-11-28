@@ -3,10 +3,11 @@
 import { useState, useEffect } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
-import { Loader2, Upload, X } from "lucide-react";
+import { Loader2, Upload, X, Camera } from "lucide-react";
 import { getImageUrl } from "@/lib/utils";
 import { Product, Category, Provider } from "@/types";
 import { toast } from "sonner";
+import { CameraScannerModal } from "@/components/shared/CameraScannerModal";
 import {
     Select,
     SelectContent,
@@ -81,6 +82,7 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
     });
 
     const [formData, setFormData] = useState<Product>(EMPTY_PRODUCT);
+    const [isCameraOpen, setIsCameraOpen] = useState(false);
 
     useEffect(() => {
         if (!product?.id) {
@@ -164,14 +166,24 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                         <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
                             Código de Barras
                         </label>
-                        <input
-                            type="text"
-                            required
-                            value={formData.barcode}
-                            onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
-                            className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800"
-                            placeholder="E.g. 750123456789"
-                        />
+                        <div className="flex items-center gap-2">
+                            <input
+                                type="text"
+                                required
+                                value={formData.barcode}
+                                onChange={(e) => setFormData({ ...formData, barcode: e.target.value })}
+                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800"
+                                placeholder="E.g. 750123456789"
+                            />
+                            <button
+                                type="button"
+                                onClick={() => setIsCameraOpen(true)}
+                                title="Escanear código con la cámara"
+                                className="cursor-pointer shrink-0 rounded-lg border border-indigo-200 bg-indigo-50 p-2.5 text-indigo-600 hover:bg-indigo-100 dark:border-indigo-900/50 dark:bg-indigo-950/50 dark:text-indigo-400 transition-colors"
+                            >
+                                <Camera className="h-5 w-5" />
+                            </button>
+                        </div>
                     </div>
                     <div>
                         <label className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">
@@ -476,6 +488,15 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                     {product ? "Guardar Cambios" : "Crear Producto"}
                 </button>
             </div>
+            <CameraScannerModal
+                isOpen={isCameraOpen}
+                onClose={() => setIsCameraOpen(false)}
+                onScan={(code) => {
+                    setFormData((prev) => ({ ...prev, barcode: code }));
+                    toast.success(`Código capturado: ${code}`);
+                }}
+                title="Escanear Código del Producto"
+            />
         </form>
     );
 }

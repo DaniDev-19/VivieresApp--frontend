@@ -26,7 +26,10 @@ export function CurrencyCalculator() {
     const refreshMutation = useMutation({
         mutationFn: async () => {
             await api.post("/rates/refresh");
-            return queryClient.invalidateQueries({ queryKey: ["rates"] });
+            await Promise.all([
+                queryClient.invalidateQueries({ queryKey: ["rates"] }),
+                queryClient.invalidateQueries({ queryKey: ["latest-rates"] }),
+            ]);
         }
     });
 
@@ -64,7 +67,7 @@ export function CurrencyCalculator() {
                     setPosition({ x: info.offset.x, y: info.offset.y });
                 }}
                 onClick={() => !isDragging && setIsOpen(true)}
-                className="fixed bottom-24 right-4 z-40 bg-indigo-600 text-white p-3 rounded-full shadow-lg hover:bg-indigo-700 transition-colors cursor-move"
+                className="fixed bottom-20 right-3 z-40 bg-indigo-600 text-white p-3 rounded-full shadow-lg hover:bg-indigo-700 transition-colors cursor-move lg:bottom-8 lg:right-5"
                 title="Calculadora de Divisas (Arrastra para mover)"
                 style={{ x: position.x, y: position.y }}
             >
@@ -77,7 +80,7 @@ export function CurrencyCalculator() {
                         initial={{ opacity: 0, scale: 0.9, y: 20 }}
                         animate={{ opacity: 1, scale: 1, y: 0 }}
                         exit={{ opacity: 0, scale: 0.9, y: 20 }}
-                        className="fixed bottom-40 right-4 z-50 w-72 rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800"
+                        className="fixed bottom-36 right-3 z-50 w-[calc(100vw-2rem)] max-w-xs rounded-2xl bg-white p-4 shadow-2xl ring-1 ring-gray-200 dark:bg-gray-900 dark:ring-gray-800 lg:bottom-24 lg:right-5"
                     >
                         <div className="mb-4 flex items-center justify-between">
                             <div className="flex items-center gap-2">

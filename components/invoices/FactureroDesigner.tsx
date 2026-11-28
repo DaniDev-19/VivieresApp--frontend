@@ -6,10 +6,11 @@ import { InvoiceConfig, InvoiceItem } from "@/types/facturero";
 import { FactureroControlPanel } from "./FactureroControlPanel";
 import { FactureroPreview } from "./FactureroPreview";
 import { generateFactureroPdf } from "@/lib/factureroPdfGenerator";
-import { Download, Printer, Save, Sparkles, FileText, ArrowLeft, RefreshCw, History, Search, X, Check, Loader2 } from "lucide-react";
+import { Download, Printer, Save, Sparkles, FileText, ArrowLeft, RefreshCw, History, Search, X, Check, Loader2, Sliders, Eye } from "lucide-react";
 import Link from "next/link";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
 interface FactureroDesignerProps {
     initialSaleData?: any;
@@ -17,9 +18,15 @@ interface FactureroDesignerProps {
 }
 
 export function FactureroDesigner({ initialSaleData, bcvRate = 1 }: FactureroDesignerProps) {
-    // 1. Helper to build default config from .env
+    const { config: bizConfig } = useBusinessConfig();
+    const biz = bizConfig.business_info;
+    const pm = bizConfig.payment_methods.pago_movil;
+    const [mobileTab, setMobileTab] = useState<"edit" | "preview">("edit");
+
+    // 1. Helper to build default config from DB / .env
     const getDefaultConfig = (): InvoiceConfig => {
         const today = new Date().toISOString().split('T')[0];
+        const pmString = pm.info || (pm.telefono ? `${pm.banco ? `${pm.banco} • ` : ''}${pm.telefono}${pm.rif_ci ? ` (${pm.rif_ci})` : ''}` : "");
         return {
             paperFormat: 'letter',
             theme: 'corporate',
@@ -29,12 +36,12 @@ export function FactureroDesigner({ initialSaleData, bcvRate = 1 }: FactureroDes
             issueDate: today,
             dueDate: '',
             business: {
-                name: process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP",
-                rif: process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9",
-                phone: process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567",
-                address: process.env.NEXT_PUBLIC_BUSINESS_ADDRESS || "Maracaibo, Venezuela",
-                email: process.env.NEXT_PUBLIC_BUSINESS_EMAIL || "viveresapp@gmail.com",
-                instagram: process.env.NEXT_PUBLIC_BUSINESS_IG || "@ViveresApp",
+                name: biz.name || process.env.NEXT_PUBLIC_BUSINESS_NAME || "VIVERES APP",
+                rif: biz.rif || process.env.NEXT_PUBLIC_BUSINESS_RIF || "J-12345678-9",
+                phone: biz.phone || process.env.NEXT_PUBLIC_BUSINESS_PHONE || "0412-1234567",
+                address: biz.address || process.env.NEXT_PUBLIC_BUSINESS_ADDRESS || "Maracaibo, Venezuela",
+                email: biz.email || process.env.NEXT_PUBLIC_BUSINESS_EMAIL || "viveresapp@gmail.com",
+                instagram: biz.instagram || process.env.NEXT_PUBLIC_BUSINESS_IG || "@ViveresApp",
                 logoUrl: ''
             },
             customer: {
@@ -211,70 +218,100 @@ export function FactureroDesigner({ initialSaleData, bcvRate = 1 }: FactureroDes
     };
 
     return (
-        <div className="min-h-screen bg-slate-100 dark:bg-slate-950 p-4 md:p-6 text-slate-900 dark:text-slate-100">
+        <div className="min-h-screen bg-slate-100 dark:bg-slate-950 p-2.5 sm:p-4 md:p-6 text-slate-900 dark:text-slate-100">
             {/* Top Toolbar */}
-            <div className="max-w-7xl mx-auto mb-6 flex flex-col sm:flex-row items-center justify-between gap-4 bg-white dark:bg-slate-900 p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
+            <div className="max-w-7xl mx-auto mb-4 sm:mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 sm:gap-4 bg-white dark:bg-slate-900 p-3.5 sm:p-4 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800">
                 <div className="flex items-center gap-3">
                     <Link
                         href="/sales"
-                        className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors"
+                        className="p-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 transition-colors shrink-0"
                     >
                         <ArrowLeft className="w-5 h-5" />
                     </Link>
-                    <div>
-                        <div className="flex items-center gap-2">
-                            <h1 className="text-xl font-black tracking-tight text-slate-900 dark:text-white">Facturero Personalizado</h1>
-                            <span className="px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300">
-                                {config.paperFormat === 'a4' ? 'A4' : 'Carta (Letter)'}
+                    <div className="min-w-0">
+                        <div className="flex flex-wrap items-center gap-2">
+                            <h1 className="text-base sm:text-xl font-black tracking-tight text-slate-900 dark:text-white truncate">Facturero Personalizado</h1>
+                            <span className="px-2 py-0.5 rounded-full text-[10px] font-extrabold uppercase bg-indigo-100 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300 shrink-0">
+                                {config.paperFormat === 'a4' ? 'A4' : 'Carta'}
                             </span>
                         </div>
-                        <p className="text-xs text-slate-500">Diseñador y Generador de Facturas con Motivos y Marca de Agua</p>
+                        <p className="text-[11px] sm:text-xs text-slate-500 line-clamp-1">Diseñador y Generador de Facturas</p>
                     </div>
                 </div>
 
-                <div className="flex items-center gap-2.5 flex-wrap w-full sm:w-auto justify-end">
+                <div className="grid grid-cols-2 sm:flex sm:items-center gap-2 sm:gap-2.5 sm:flex-wrap w-full lg:w-auto sm:justify-end">
                     {/* Botón Importar Venta */}
                     <button
                         onClick={() => {
                             setIsImportModalOpen(true);
                             refetchSales();
                         }}
-                        className="cursor-pointer flex items-center gap-1.5 px-3.5 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
+                        className="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm transition-all"
                         title="Importar datos de una venta realizada"
                     >
-                        <History className="w-4 h-4" />
-                        Importar Venta
+                        <History className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Importar Venta</span>
                     </button>
 
                     <button
                         onClick={handleSaveTemplate}
                         title="Guardar Formato (Temporal)"
-                        className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl bg-indigo-500 dark:bg-slate-800 hover:bg-indigo-600 dark:hover:bg-slate-700 text-white dark:text-slate-200 transition-all"
+                        className="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl bg-indigo-500 dark:bg-slate-800 hover:bg-indigo-600 dark:hover:bg-slate-700 text-white dark:text-slate-200 transition-all"
                     >
-                        <Save className="w-4 h-4" />
-                        {savedNotice ? "¡Guardado!" : "Guardar Plantilla"}
+                        <Save className="w-4 h-4 shrink-0" />
+                        <span className="truncate">{savedNotice ? "¡Guardado!" : "Guardar"}</span>
                     </button>
                     <button
                         onClick={handlePreviewPDF}
                         title="Imprimir en PDF (vista Previa)"
-                        className="cursor-pointer flex items-center gap-1.5 px-4 py-2 text-xs font-bold rounded-xl text-white bg-orange-600/80 hover:bg-orange-600 dark:bg-orange-500 dark:hover:bg-orange-600 shadow transition-all"
+                        className="cursor-pointer flex items-center justify-center gap-1.5 px-3 py-2 text-xs font-bold rounded-xl text-white bg-orange-600/80 hover:bg-orange-600 dark:bg-orange-500 dark:hover:bg-orange-600 shadow transition-all"
                     >
-                        <Printer className="w-4 h-4" /> Imprimir / Ver PDF
+                        <Printer className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Ver PDF</span>
                     </button>
                     <button
                         onClick={handleDownloadPDF}
                         title="Descargar Formato"
-                        className="cursor-pointer flex items-center gap-2 px-5 py-2 text-xs font-black rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/25 transition-all"
+                        className="cursor-pointer flex items-center justify-center gap-1.5 px-3 sm:px-5 py-2 text-xs font-black rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white shadow-lg shadow-indigo-500/25 transition-all"
                     >
-                        <Download className="w-4 h-4" /> Descargar PDF
+                        <Download className="w-4 h-4 shrink-0" />
+                        <span className="truncate">Descargar PDF</span>
                     </button>
                 </div>
+            </div>
+
+            {/* Mobile Switch Tabs (< lg) */}
+            <div className="max-w-7xl mx-auto mb-4 grid grid-cols-2 gap-1.5 rounded-xl border border-slate-200 bg-white p-1 shadow-xs dark:border-slate-800 dark:bg-slate-900 lg:hidden">
+                <button
+                    type="button"
+                    onClick={() => setMobileTab("edit")}
+                    className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all ${
+                        mobileTab === "edit"
+                            ? "bg-indigo-600 text-white shadow-xs"
+                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                >
+                    <Sliders className="h-4 w-4" />
+                    Editar Datos
+                </button>
+                <button
+                    type="button"
+                    onClick={() => setMobileTab("preview")}
+                    className={`flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-bold transition-all ${
+                        mobileTab === "preview"
+                            ? "bg-indigo-600 text-white shadow-xs"
+                            : "text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800"
+                    }`}
+                >
+                    <Eye className="h-4 w-4" />
+                    Vista Previa
+                </button>
             </div>
 
             {/* Main Workspace Layout */}
             <div className="max-w-7xl mx-auto grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
                 {/* Left Column: Control Panel */}
-                <div className="lg:col-span-5 w-full">
+                <div className={`lg:col-span-5 w-full ${mobileTab === "edit" ? "block" : "hidden lg:block"}`}>
                     <FactureroControlPanel
                         config={config}
                         onChange={setConfig}
@@ -283,9 +320,9 @@ export function FactureroDesigner({ initialSaleData, bcvRate = 1 }: FactureroDes
                 </div>
 
                 {/* Right Column: Live Paper Preview */}
-                <div className="lg:col-span-7 w-full flex flex-col items-center lg:sticky lg:top-6">
-                    <div className="w-full bg-slate-200/60 dark:bg-slate-900/60 p-4 rounded-2xl border border-slate-300/60 dark:border-slate-800/60 flex flex-col items-center">
-                        <div className="w-full flex justify-between items-center mb-2 px-2 text-xs text-slate-500 font-bold uppercase tracking-wider shrink-0">
+                <div className={`lg:col-span-7 w-full flex-col items-center lg:sticky lg:top-6 ${mobileTab === "preview" ? "flex" : "hidden lg:flex"}`}>
+                    <div className="w-full bg-slate-200/60 dark:bg-slate-900/60 p-2 sm:p-4 rounded-2xl border border-slate-300/60 dark:border-slate-800/60 flex flex-col items-center">
+                        <div className="w-full flex justify-between items-center mb-2 px-2 text-[11px] sm:text-xs text-slate-500 font-bold uppercase tracking-wider shrink-0">
                             <span>Previsualización en Vivo</span>
                             <span>{config.paperFormat === 'a4' ? '210 x 297 mm' : '215.9 x 279.4 mm'}</span>
                         </div>

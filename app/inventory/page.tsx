@@ -359,8 +359,122 @@ export default function InventoryPage() {
             </div>
 
 
-            {/* Table */}
-            <div className="overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
+            {/* Mobile Cards (< md) */}
+            <div className="space-y-3 md:hidden">
+                {isLoading ? (
+                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        Cargando inventario...
+                    </div>
+                ) : products?.length === 0 ? (
+                    <div className="rounded-xl border border-gray-200 bg-white p-8 text-center text-sm text-gray-500 dark:border-gray-800 dark:bg-gray-900">
+                        No hay productos encontrados.
+                    </div>
+                ) : (
+                    products?.map((product) => (
+                        <div
+                            key={product.id}
+                            className={`rounded-2xl border p-3.5 shadow-xs transition-colors ${
+                                selectedProductIds.includes(product.id!)
+                                    ? "border-indigo-300 bg-indigo-50/40 dark:border-indigo-800 dark:bg-indigo-950/20"
+                                    : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
+                            }`}
+                        >
+                            <div className="flex items-start gap-3">
+                                <input
+                                    type="checkbox"
+                                    checked={selectedProductIds.includes(product.id!)}
+                                    onChange={() => toggleSelectProduct(product.id!)}
+                                    className="mt-1 h-4 w-4 shrink-0 rounded border-gray-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer"
+                                />
+                                <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-gray-200 bg-gray-100 dark:border-gray-700 dark:bg-gray-800">
+                                    {product.image_url ? (
+                                        <img src={getImageUrl(product.image_url)!} alt={product.name} className="h-full w-full object-cover" />
+                                    ) : (
+                                        <div className="flex h-full w-full items-center justify-center text-gray-400">
+                                            <Package className="h-5 w-5" />
+                                        </div>
+                                    )}
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <h3 className="text-sm font-bold leading-snug text-gray-900 dark:text-white break-words">
+                                        {product.name}
+                                    </h3>
+                                    <p className="mt-0.5 text-xs text-gray-400">{product.barcode}</p>
+                                    {providers?.find(p => p.id === product.provider_id)?.name && (
+                                        <p className="text-[11px] text-gray-400">{providers?.find(p => p.id === product.provider_id)?.name}</p>
+                                    )}
+                                </div>
+                            </div>
+
+                            <div className="mt-3 grid grid-cols-3 gap-2 rounded-xl bg-gray-50 p-2.5 text-xs dark:bg-gray-800/60">
+                                <div>
+                                    <span className="block text-[10px] font-medium text-gray-400 uppercase">Precio</span>
+                                    <span className="font-bold text-gray-900 dark:text-white">${product.price_usd?.toFixed(2)}</span>
+                                    {product.offer_price_usd !== null && product.offer_price_usd !== undefined && (
+                                        <span className="block text-[10px] font-medium text-orange-500">Of: ${product.offer_price_usd.toFixed(2)}</span>
+                                    )}
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-medium text-gray-400 uppercase">Costo</span>
+                                    <span className="font-semibold text-gray-600 dark:text-gray-300">${product.cost_price?.toFixed(2)}</span>
+                                </div>
+                                <div>
+                                    <span className="block text-[10px] font-medium text-gray-400 uppercase">Stock</span>
+                                    <span className={`inline-flex items-center gap-1 font-bold ${product.stock_quantity <= product.min_stock_level ? "text-red-600" : "text-gray-900 dark:text-white"}`}>
+                                        {product.stock_quantity}
+                                        {product.stock_quantity <= product.min_stock_level && (
+                                            <AlertTriangle className="h-3.5 w-3.5 text-red-500" />
+                                        )}
+                                    </span>
+                                </div>
+                            </div>
+
+                            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-gray-100 dark:border-gray-800">
+                                <div className="flex items-center gap-1.5">
+                                    <button
+                                        type="button"
+                                        onClick={() => togglePublicMutation.mutate({ id: product.id!, is_public: !product.is_public })}
+                                        className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold ${product.is_public
+                                            ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
+                                            : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400"
+                                        }`}
+                                    >
+                                        {product.is_public ? "Público" : "Privado"}
+                                    </button>
+                                    <button
+                                        type="button"
+                                        onClick={() => toggleIvaWebMutation.mutate({ id: product.id!, apply_iva_web: !(product.apply_iva_web ?? true) })}
+                                        className={`cursor-pointer rounded-full px-2 py-1 text-[11px] font-medium ${product.apply_iva_web ?? true
+                                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300"
+                                            : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+                                        }`}
+                                    >
+                                        {product.apply_iva_web ?? true ? "IVA Web" : "Exento"}
+                                    </button>
+                                </div>
+
+                                <div className="flex items-center gap-1">
+                                    <button onClick={() => handleViewDetail(product)} className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-blue-50 hover:text-blue-600 dark:text-gray-400" title="Ver detalle">
+                                        <Eye className="h-4 w-4" />
+                                    </button>
+                                    <button onClick={() => handleAdjustStockClick(product)} className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-amber-50 hover:text-amber-600 dark:text-gray-400" title="Ajustar Stock">
+                                        <Sliders className="h-4 w-4" />
+                                    </button>
+                                    <button onClick={() => handleEdit(product)} className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-indigo-50 hover:text-indigo-600 dark:text-gray-400" title="Editar">
+                                        <Edit className="h-4 w-4" />
+                                    </button>
+                                    <button onClick={() => handleDeleteClick(product.id!)} className="cursor-pointer rounded-lg p-2 text-gray-500 hover:bg-red-50 hover:text-red-600 dark:text-gray-400" title="Eliminar">
+                                        <Trash2 className="h-4 w-4" />
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    ))
+                )}
+            </div>
+
+            {/* Desktop Table (>= md) */}
+            <div className="hidden md:block overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm dark:border-gray-800 dark:bg-gray-900">
                 <div className="overflow-x-auto">
                     <table className="w-full text-left text-sm text-gray-500 dark:text-gray-400">
                         <thead className="bg-gray-50 text-xs uppercase text-gray-700 dark:bg-gray-800 dark:text-gray-300">

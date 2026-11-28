@@ -495,7 +495,6 @@ export default function ReportsPage() {
                                         <SelectItem value="Cashea">Cashea</SelectItem>
                                         <SelectItem value="Zinli">Zinli</SelectItem>
                                         <SelectItem value="Paypal">Paypal</SelectItem>
-                                        <SelectItem value="Efectivo_COP">Efectivo COP</SelectItem>
                                     </SelectContent>
                                 </Select>
                             </div>
@@ -1149,7 +1148,36 @@ export default function ReportsPage() {
                                     <p className="text-sm text-gray-500 font-medium">Cargando reporte mensual...</p>
                                 </div>
                             ) : (
-                                <div className="overflow-x-auto rounded-2xl border border-gray-100 dark:border-gray-800">
+                                <>
+                                    {/* Mobile Monthly Cards (< md) */}
+                                    <div className="space-y-3 md:hidden">
+                                        {monthlyGrowth?.map((monthData: any) => (
+                                            <div key={monthData.month_num} className="rounded-2xl border border-gray-100 bg-gray-50/70 p-3.5 dark:border-gray-800 dark:bg-gray-800/40">
+                                                <div className="font-bold text-sm text-gray-900 dark:text-white mb-2">{monthData.month_name}</div>
+                                                <div className="grid grid-cols-2 gap-2 text-xs">
+                                                    <div className="rounded-lg bg-white p-2 dark:bg-gray-900">
+                                                        <span className="block text-[10px] text-gray-400">Ventas USD</span>
+                                                        <span className="font-black text-indigo-600 dark:text-indigo-400">${monthData.total_usd.toFixed(2)}</span>
+                                                    </div>
+                                                    <div className="rounded-lg bg-white p-2 dark:bg-gray-900">
+                                                        <span className="block text-[10px] text-gray-400">Ganancia USD</span>
+                                                        <span className="font-black text-emerald-600 dark:text-emerald-400">${monthData.profit_usd.toFixed(2)}</span>
+                                                    </div>
+                                                    <div className="rounded-lg bg-white p-2 dark:bg-gray-900">
+                                                        <span className="block text-[10px] text-gray-400">Ventas BCV</span>
+                                                        <span className="font-semibold text-gray-700 dark:text-gray-300">Bs. {monthData.total_bs_bcv.toFixed(2)}</span>
+                                                    </div>
+                                                    <div className="rounded-lg bg-white p-2 dark:bg-gray-900">
+                                                        <span className="block text-[10px] text-gray-400">Ventas USDT</span>
+                                                        <span className="font-semibold text-gray-700 dark:text-gray-300">Bs. {monthData.total_bs_usdt.toFixed(2)}</span>
+                                                    </div>
+                                                </div>
+                                            </div>
+                                        ))}
+                                    </div>
+
+                                    {/* Desktop Table (>= md) */}
+                                    <div className="hidden md:block overflow-x-auto rounded-2xl border border-gray-100 dark:border-gray-800">
                                     <table className="w-full text-left border-collapse text-sm">
                                         <thead>
                                             <tr className="bg-gray-50 dark:bg-gray-800/50 text-gray-500 dark:text-gray-400 font-bold border-b border-gray-100 dark:border-gray-800">
@@ -1176,7 +1204,8 @@ export default function ReportsPage() {
                                             ))}
                                         </tbody>
                                     </table>
-                                </div>
+                                    </div>
+                                </>
                             )}
                         </div>
                     </div>
