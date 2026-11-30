@@ -21,7 +21,12 @@ import {
     ArrowRight,
     CheckCircle2,
     BookOpen,
+    Download,
+    Wrench,
+    Loader2,
 } from "lucide-react";
+import api from "@/lib/api";
+import { toast } from "sonner";
 
 interface HelpSection {
     id: string;
@@ -143,6 +148,7 @@ const HELP_SECTIONS: HelpSection[] = [
         colorClass: "text-purple-600 bg-purple-50 dark:bg-purple-950/50 dark:text-purple-400",
         steps: [
             "Genera reportes de ventas por rango de fechas y método de pago en PDF o Excel.",
+            "Estados Financieros para Emprendedores (PDF y Excel): Descarga tu Estado de Resultados (ganancias reales), Balance General (qué tienes, qué debes y tu patrimonio) y Flujo de Efectivo (entradas por método de pago y salidas), con explicaciones sencillas en USD y Bolívares.",
             "Consulta la tabla de crecimiento mensual con ingresos y ganancias estimadas.",
             "Descarga reportes de inventario, devoluciones/cambios y pedidos web cuando los necesites.",
         ],
@@ -160,8 +166,23 @@ const HELP_SECTIONS: HelpSection[] = [
             "Impresoras Térmicas: Elige el ancho de tu impresora (80mm estándar o 58mm mini) para que los tickets en PDF salgan perfectamente calibrados y sin desbordes.",
             "Instalación como App (PWA): Instala el sistema en tu teléfono o computadora desde el menú del navegador o banner inferior; al abrirla como app inicia directamente en la pantalla de inicio de sesión.",
             "Navegación Móvil Rápida: En teléfonos dispones de una barra inferior fija con los accesos principales de tu rol y un botón 'Más' para desplegar todas las opciones.",
+            "Escaneo con Cámara del Teléfono: En el POS e Inventario puedes tocar el ícono de cámara para leer códigos de barras o QR directamente sin pistola láser.",
         ],
         tip: "Solo los usuarios con rol Administrador tienen acceso para modificar los datos comerciales y de pago en la pestaña Configuración.",
+    },
+    {
+        id: "respaldos",
+        title: "11. Respaldos Automáticos (Backups)",
+        subtitle: "Copias de seguridad diarias programadas a las 8:00 AM y limpieza de espacio.",
+        icon: Shield,
+        colorClass: "text-emerald-600 bg-emerald-100 dark:bg-emerald-950/50 dark:text-emerald-300",
+        steps: [
+            "Respaldo Automático Diario: El sistema genera una copia de seguridad comprimida todos los días a las 8:00 AM (o automáticamente al encender la computadora si estuvo apagada a esa hora) sin frenar el funcionamiento de caja.",
+            "Respaldo Manual con Descripción: En 'Configuración > Respaldos Automáticos', escribe una etiqueta (ej. 'Cierre de mes') y pulsa 'Crear respaldo ahora' para guardar un archivo con fecha, hora y tu descripción.",
+            "Descarga Segura: Puedes descargar cualquier archivo .dump a tu computadora o teléfono para guardarlo en un pendrive o nube externa.",
+            "Limpieza y Selección por Lotes: Marca varios respaldos con los checkboxes para borrarlos juntos, o usa el botón 'Limpiar respaldos antiguos' para conservar únicamente los más recientes y liberar espacio en disco.",
+        ],
+        tip: "Por seguridad, la carpeta de respaldos es privada y únicamente el usuario Administrador puede ver, crear, descargar o eliminar copias de seguridad.",
     },
 ];
 
@@ -190,15 +211,40 @@ const ROLES_INFO = [
 
 export default function HelpPage() {
     const [openSection, setOpenSection] = useState<string>("pos");
+    const [downloadingManual, setDownloadingManual] = useState<"user" | "installation" | null>(null);
 
     const toggleSection = (id: string) => {
         setOpenSection((prev) => (prev === id ? "" : id));
     };
 
+    const handleDownloadManual = async (type: "user" | "installation") => {
+        try {
+            setDownloadingManual(type);
+            const endpoint = type === "user" ? "/reports/manuals/user" : "/reports/manuals/installation";
+            const filename =
+                type === "user" ? "Manual_Usuario_Final.pdf" : "Manual_Tecnico_Instalacion.pdf";
+
+            const res = await api.get(endpoint, { responseType: "blob" });
+            const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
+            const link = document.createElement("a");
+            link.href = url;
+            link.setAttribute("download", filename);
+            document.body.appendChild(link);
+            link.click();
+            link.remove();
+            window.URL.revokeObjectURL(url);
+            toast.success(`${filename} descargado`);
+        } catch {
+            toast.error("No se pudo descargar el manual en PDF");
+        } finally {
+            setDownloadingManual(null);
+        }
+    };
+
     return (
         <div className="mx-auto max-w-5xl space-y-6 pb-8">
             {/* Hero Header */}
-            <div className="rounded-2xl bg-gradient-to-br from-indigo-600 via-indigo-700 to-violet-700 p-5 text-white shadow-lg sm:p-8">
+            <div className="rounded-2xl bg-linear-to-br from-indigo-600 via-indigo-700 to-violet-700 p-5 text-white shadow-lg sm:p-8">
                 <div className="flex items-start gap-3 sm:items-center sm:gap-4">
                     <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-white/15 backdrop-blur-sm">
                         <HelpCircle className="h-7 w-7 text-white" />
@@ -238,6 +284,67 @@ export default function HelpPage() {
                     </a>
                 </div>
             </div>
+
+            {/* Manuales Descargables en PDF */}
+            <section className="grid gap-3 sm:grid-cols-2">
+                <div className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-xs dark:border-gray-800 dark:bg-gray-900 sm:p-5">
+                    <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                            <FileText className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-sm font-bold text-gray-900 dark:text-white sm:text-base">
+                                Manual de Usuario Final (PDF)
+                            </h2>
+                            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                Guía completa de operación diaria para caja, inventario, tienda web, reportes y respaldos.
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => handleDownloadManual("user")}
+                        disabled={downloadingManual !== null}
+                        className="cursor-pointer mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                    >
+                        {downloadingManual === "user" ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                            <Download className="h-4 w-4" />
+                        )}
+                        Descargar Manual de Usuario
+                    </button>
+                </div>
+
+                <div className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-4 shadow-xs dark:border-gray-800 dark:bg-gray-900 sm:p-5">
+                    <div className="flex items-start gap-3">
+                        <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                            <Wrench className="h-5 w-5" />
+                        </div>
+                        <div>
+                            <h2 className="text-sm font-bold text-gray-900 dark:text-white sm:text-base">
+                                Manual Técnico de Instalación (PDF)
+                            </h2>
+                            <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">
+                                Instalación paso a paso de Backend, Frontend, PostgreSQL 17 (Terminal y pgAdmin 4) y Cloudflare Tunnel.
+                            </p>
+                        </div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => handleDownloadManual("installation")}
+                        disabled={downloadingManual !== null}
+                        className="cursor-pointer mt-4 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-slate-800 px-4 py-2.5 text-xs font-bold text-white hover:bg-slate-900 dark:bg-slate-700 dark:hover:bg-slate-600 disabled:opacity-50 transition-colors"
+                    >
+                        {downloadingManual === "installation" ? (
+                            <Loader2 className="h-4 w-4 animate-spin" />
+                        ) : (
+                            <Download className="h-4 w-4" />
+                        )}
+                        Descargar Manual Técnico
+                    </button>
+                </div>
+            </section>
 
             {/* Diagramas de Flujo */}
             <section id="diagramas" className="space-y-4">
@@ -328,9 +435,8 @@ export default function HelpPage() {
                                         </div>
                                     </div>
                                     <ChevronDown
-                                        className={`h-5 w-5 shrink-0 text-gray-400 transition-transform duration-200 ${
-                                            isOpen ? "rotate-180 text-indigo-600" : ""
-                                        }`}
+                                        className={`h-5 w-5 shrink-0 text-gray-400 transition-transform duration-200 ${isOpen ? "rotate-180 text-indigo-600" : ""
+                                            }`}
                                     />
                                 </button>
 

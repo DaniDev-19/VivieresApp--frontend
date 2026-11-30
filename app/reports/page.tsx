@@ -14,7 +14,10 @@ import {
     Trophy,
     TrendingDown,
     ArrowUpRight,
-    RotateCcw
+    RotateCcw,
+    Landmark,
+    Scale,
+    Wallet,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -61,6 +64,45 @@ export default function ReportsPage() {
     const [reStartDate, setReStartDate] = useState("");
     const [reEndDate, setReEndDate] = useState("");
     const [loadingReturnsReport, setLoadingReturnsReport] = useState(false);
+
+    // Financial Statements State
+    const [finStartDate, setFinStartDate] = useState("");
+    const [finEndDate, setFinEndDate] = useState("");
+    const [balanceCutoffDate, setBalanceCutoffDate] = useState("");
+    const [loadingFinancial, setLoadingFinancial] = useState<string | null>(null);
+
+    const downloadFinancialReport = async (
+        type: "income-statement" | "balance-sheet" | "cash-flow",
+        format: "pdf" | "excel"
+    ) => {
+        const key = `${type}-${format}`;
+        try {
+            setLoadingFinancial(key);
+            const params: Record<string, string> = { format };
+            if (type === "balance-sheet") {
+                if (balanceCutoffDate) params.end_date = balanceCutoffDate;
+            } else {
+                if (finStartDate) params.start_date = finStartDate;
+                if (finEndDate) params.end_date = finEndDate;
+            }
+            const response = await api.get(`/reports/financial/${type}/export`, {
+                params,
+                responseType: "blob",
+            });
+            const names = {
+                "income-statement": "Estado_de_Resultados",
+                "balance-sheet": "Balance_General",
+                "cash-flow": "Flujo_de_Efectivo",
+            };
+            triggerOpenOrDownload(response.data, names[type]);
+            toast.success(`${names[type].replace(/_/g, " ")} (${format.toUpperCase()}) generado con éxito`);
+        } catch (error) {
+            console.error(error);
+            toast.error("Error al generar el estado financiero");
+        } finally {
+            setLoadingFinancial(null);
+        }
+    };
 
     // Web Orders Report State
     const [webStartDate, setWebStartDate] = useState("");
@@ -421,6 +463,7 @@ export default function ReportsPage() {
                 <nav className="-mb-px flex gap-2 overflow-x-auto custom-scrollbar pb-1 px-1" aria-label="Tabs">
                     {[
                         { id: "sales", name: "Ventas", icon: FileText },
+                        { id: "financial", name: "Estados Financieros", icon: Landmark },
                         { id: "inventory", name: "Inventario", icon: Package },
                         { id: "labels", name: "Etiquetas", icon: Tag },
                         { id: "rankings", name: "Rankings", icon: Trophy },
@@ -1365,6 +1408,179 @@ export default function ReportsPage() {
                                     {loadingDeliveries ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                                     Descargar PDF (Deliverys)
                                 </button>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === "financial" && (
+                    <div className="space-y-6">
+                        <div className="rounded-2xl border border-indigo-100 bg-indigo-50/50 p-4 text-xs sm:text-sm text-indigo-900 dark:border-indigo-900/40 dark:bg-indigo-950/30 dark:text-indigo-200">
+                            <strong>Contabilidad clara para tu negocio:</strong> Todos los estados financieros incluyen montos en <strong>USD</strong> y su equivalente en <strong>Bolívares (Bs.)</strong> a tasa BCV, además de una guía sencilla al pie de cada reporte.
+                        </div>
+
+                        <div className="grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                            {/* 1. Estado de Resultados */}
+                            <div className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                                <div>
+                                    <div className="mb-3 flex items-center gap-3">
+                                        <div className="rounded-xl bg-indigo-50 p-2.5 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                                            <Landmark className="h-5 w-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-gray-900 dark:text-white">Estado de Resultados</h3>
+                                            <span className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Ganancias y Pérdidas</span>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-4">
+                                        Muestra tus ventas netas, cuánto costó la mercancía vendida y cuál fue tu ganancia real estimada en el período.
+                                    </p>
+
+                                    <div className="grid grid-cols-2 gap-2.5 mb-5">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Inicio</label>
+                                            <input
+                                                type="date"
+                                                value={finStartDate}
+                                                onChange={(e) => setFinStartDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Fin</label>
+                                            <input
+                                                type="date"
+                                                value={finEndDate}
+                                                onChange={(e) => setFinEndDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    <button
+                                        onClick={() => downloadFinancialReport("income-statement", "pdf")}
+                                        disabled={loadingFinancial !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingFinancial === "income-statement-pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                                        PDF
+                                    </button>
+                                    <button
+                                        onClick={() => downloadFinancialReport("income-statement", "excel")}
+                                        disabled={loadingFinancial !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingFinancial === "income-statement-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                        Excel
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* 2. Balance General */}
+                            <div className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                                <div>
+                                    <div className="mb-3 flex items-center gap-3">
+                                        <div className="rounded-xl bg-purple-50 p-2.5 text-purple-600 dark:bg-purple-950/60 dark:text-purple-400">
+                                            <Scale className="h-5 w-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-gray-900 dark:text-white">Balance General</h3>
+                                            <span className="text-[11px] font-semibold uppercase tracking-wider text-purple-600 dark:text-purple-400">Activos, Pasivos y Patrimonio</span>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-4">
+                                        Resume lo que posee tu negocio (efectivo + inventario valorado al costo), tus compromisos y tu patrimonio neto.
+                                    </p>
+
+                                    <div className="mb-5">
+                                        <label className="block text-[11px] font-semibold text-gray-500 mb-1">Fecha de Corte (Opcional)</label>
+                                        <input
+                                            type="date"
+                                            value={balanceCutoffDate}
+                                            onChange={(e) => setBalanceCutoffDate(e.target.value)}
+                                            className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                        />
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    <button
+                                        onClick={() => downloadFinancialReport("balance-sheet", "pdf")}
+                                        disabled={loadingFinancial !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingFinancial === "balance-sheet-pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                                        PDF
+                                    </button>
+                                    <button
+                                        onClick={() => downloadFinancialReport("balance-sheet", "excel")}
+                                        disabled={loadingFinancial !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingFinancial === "balance-sheet-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                        Excel
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* 3. Flujo de Efectivo */}
+                            <div className="flex flex-col justify-between rounded-2xl border border-gray-200 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+                                <div>
+                                    <div className="mb-3 flex items-center gap-3">
+                                        <div className="rounded-xl bg-emerald-50 p-2.5 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                                            <Wallet className="h-5 w-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-gray-900 dark:text-white">Flujo de Efectivo</h3>
+                                            <span className="text-[11px] font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-400">Entradas y Salidas de Dinero</span>
+                                        </div>
+                                    </div>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 leading-relaxed mb-4">
+                                        Detalla por qué métodos entró tu dinero (Efectivo, Pago Móvil, Zelle, Binance) y cuánto salió en compras y reembolsos.
+                                    </p>
+
+                                    <div className="grid grid-cols-2 gap-2.5 mb-5">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Inicio</label>
+                                            <input
+                                                type="date"
+                                                value={finStartDate}
+                                                onChange={(e) => setFinStartDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Fin</label>
+                                            <input
+                                                type="date"
+                                                value={finEndDate}
+                                                onChange={(e) => setFinEndDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    <button
+                                        onClick={() => downloadFinancialReport("cash-flow", "pdf")}
+                                        disabled={loadingFinancial !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingFinancial === "cash-flow-pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                                        PDF
+                                    </button>
+                                    <button
+                                        onClick={() => downloadFinancialReport("cash-flow", "excel")}
+                                        disabled={loadingFinancial !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingFinancial === "cash-flow-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                        Excel
+                                    </button>
+                                </div>
                             </div>
                         </div>
                     </div>

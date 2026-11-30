@@ -34,6 +34,14 @@ Para independizar el sistema de variables de entorno estáticas en cada desplieg
 
 ---
 
+## 💾 Respaldos, Escáner Móvil y Optimización de Red
+- **`BackupManager` (`/settings`):** Panel *mobile-first* exclusivo para `ADMIN` que gestiona copias de seguridad de PostgreSQL 17 (`backend/backups/`), programación diaria a las 8:00 AM, eliminación por checkboxes y limpieza rápida de respaldos viejos.
+- **`CameraScannerModal` (`html5-qrcode`):** Escáner integrado en `app/pos/page.tsx` y `ProductForm.tsx` para leer códigos EAN-13, Code-128, UPC y QR con la cámara trasera del teléfono.
+- **Notificaciones Bajo Demanda:** `NotificationDropdown` evita el polling constante al servidor y actualiza mediante botón manual **"Actualizar"**.
+- **Estados Financieros (`/reports`):** Pestaña dedicada para descargar Estado de Resultados, Balance General y Flujo de Efectivo en PDF y Excel.
+
+---
+
 ## 🛒 Lógica del Punto de Venta (POS)
 
 El módulo de POS es el más complejo del frontend. Sigue este flujo técnico:

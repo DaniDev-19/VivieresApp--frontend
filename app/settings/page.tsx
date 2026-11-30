@@ -7,6 +7,7 @@ import { Download, QrCode, Percent, Users, Loader2, Printer, CheckCircle2 } from
 import Link from "next/link";
 import { toast } from "sonner";
 import { BusinessConfigForm } from "@/components/settings/BusinessConfigForm";
+import { BackupManager } from "@/components/settings/BackupManager";
 
 export default function SettingsPage() {
     const [printerWidth, setPrinterWidth] = useState<"80mm" | "58mm">("80mm");
@@ -68,6 +69,9 @@ export default function SettingsPage() {
             <div className="grid gap-6">
                 {/* Business & Payment Persistent Config */}
                 <BusinessConfigForm />
+
+                {/* Automatic & Manual Database Backups (Admin Only) */}
+                <BackupManager />
 
                 {/* Printer Configuration Section */}
                 <div className="rounded-xl border border-gray-100 bg-white p-6 shadow-sm dark:border-gray-800 dark:bg-gray-900">

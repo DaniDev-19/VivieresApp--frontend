@@ -65,8 +65,11 @@ frontend/
 7. **Comprobantes en Bolívares (Bs.):**
    - Tickets de venta, devolución y cambio (vista HTML, PDF 58mm/80mm, QR, WhatsApp y correo) expresados exclusivamente en Bolívares a 2 decimales.
 8. **Configuración Dinámica Persistente (`useBusinessConfig`):**
-   - Los datos de la tienda, cuentas bancarias/digitales y delivery se cargan dinámicamente desde `/api/v1/settings/public/config` y se editan desde `/settings` por administradores, eliminando dependencias estáticas de `.env`.
-9. **Centro de Ayuda (`/help`):**
+   - Los datos de la tienda, cuentas bancarias/digitales, mapa de Google Maps y delivery se cargan dinámicamente desde `/api/v1/settings/public/config` y se editan desde `/settings` por administradores.
+9. **Respaldos Automáticos y Escáner Móvil:**
+   - Gestión de respaldos diarios (`BackupManager` en `/settings`) con creación manual etiquetada, descarga segura, selección por lotes y limpieza de archivos antiguos.
+   - Escáner de códigos de barras y QR mediante cámara del teléfono (`CameraScannerModal` con `html5-qrcode`) integrado en POS e Inventario.
+10. **Centro de Ayuda (`/help`):**
    - Documentación interactiva para usuario final con diagramas de flujo del proceso completo.
 
 ---
