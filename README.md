@@ -69,8 +69,11 @@ frontend/
 9. **Respaldos Automáticos y Escáner Móvil:**
    - Gestión de respaldos diarios (`BackupManager` en `/settings`) con creación manual etiquetada, descarga segura, selección por lotes y limpieza de archivos antiguos.
    - Escáner de códigos de barras y QR mediante cámara del teléfono (`CameraScannerModal` con `html5-qrcode`) integrado en POS e Inventario.
-10. **Centro de Ayuda (`/help`):**
-   - Documentación interactiva para usuario final con diagramas de flujo del proceso completo.
+10. **Optimización de Red y Autocobro Seguro:**
+   - Eliminado el polling automático en Notificaciones, Dashboard y Pedidos Web, reemplazado por botones manuales de **Actualizar** para proteger el rendimiento del servidor local.
+   - Subida de comprobantes del catálogo público (`CheckoutModal`) conectada al endpoint dedicado `/api/v1/uploads/payment-proof`.
+11. **Centro de Ayuda (`/help`):**
+   - Documentación interactiva para usuario final con diagramas de flujo y descarga directa de Manual de Usuario y Manual Técnico de Instalación en PDF.
 
 ---
 
@@ -104,6 +107,13 @@ frontend/
 - **Rich Aesthetics:** Colores vibrantes, gradientes sutiles y modo oscuro nativo.
 - **Glassmorphism:** Uso de efectos de transparencia y desenfoque en modales y barras de navegación.
 - **Micro-Animations:** Transiciones suaves que guían la atención del usuario sin ser intrusivas.
+- **Mobile-First:** Vistas operativas diseñadas con tarjetas adaptativas en móviles (`< md`) y tablas completas en escritorio (`>= md`).
+
+### Módulos Operativos Recientes
+- **Control de Caja (`/cash-register`)**: Apertura/cierre de turno, movimientos de gaveta y arqueo con historial administrativo.
+- **Gastos Operativos (`/expenses`)**: Registro de egresos por categoría con impacto directo en reportes financieros.
+- **Cuentas por Cobrar (`/credits`)**: Gestión de ventas a crédito ("fiado" desde el POS), abonos parciales en USD/Bs. y recordatorio por WhatsApp.
+- **Reabastecimiento Automático (`/purchases`)**: Botón "Reabastecer Stock Bajo" para generar borradores de compra por proveedor.
 
 ---
 

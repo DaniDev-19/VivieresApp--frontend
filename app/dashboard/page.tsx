@@ -38,17 +38,26 @@ function StatsCard({ title, value, icon: Icon, subtext, trend }: any) {
 
 export default function DashboardPage() {
     // 1. Fetch Summary Stats
-    const { data: stats, isLoading: isLoadingStats } = useQuery({
+    const { data: stats, isLoading: isLoadingStats, isFetching: isFetchingStats, refetch: refetchStats } = useQuery({
         queryKey: ["dashboard-stats"],
         queryFn: async () => (await api.get("/reports/dashboard/stats")).data,
-        refetchInterval: 30000 // Refresh every 30s
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
     });
 
     // 2. Fetch Chart Data
-    const { data: chartData, isLoading: isLoadingChart } = useQuery({
+    const { data: chartData, isLoading: isLoadingChart, isFetching: isFetchingChart, refetch: refetchChart } = useQuery({
         queryKey: ["dashboard-chart"],
-        queryFn: async () => (await api.get("/reports/dashboard/chart")).data
+        queryFn: async () => (await api.get("/reports/dashboard/chart")).data,
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
     });
+
+    const isRefreshing = isFetchingStats || isFetchingChart;
+    const handleRefresh = () => {
+        refetchStats();
+        refetchChart();
+    };
 
     // 3. Fetch Rates (already in another component, but for summary here)
     const { data: rates } = useQuery({
@@ -60,9 +69,20 @@ export default function DashboardPage() {
 
     return (
         <div className="space-y-6">
-            <div>
-                <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Dashboard</h2>
-                <p className="text-gray-500 dark:text-gray-400">Resumen y métricas de tu negocio</p>
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                <div>
+                    <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Dashboard</h2>
+                    <p className="text-gray-500 dark:text-gray-400">Resumen y métricas de tu negocio</p>
+                </div>
+                <button
+                    type="button"
+                    onClick={handleRefresh}
+                    disabled={isRefreshing}
+                    className="cursor-pointer self-start sm:self-auto inline-flex items-center gap-2 rounded-xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 disabled:opacity-50 transition-colors"
+                >
+                    <RefreshCw className={`h-4 w-4 text-indigo-600 ${isRefreshing ? "animate-spin" : ""}`} />
+                    <span>{isRefreshing ? "Actualizando..." : "Actualizar"}</span>
+                </button>
             </div>
 
             {/* Stats Grid */}

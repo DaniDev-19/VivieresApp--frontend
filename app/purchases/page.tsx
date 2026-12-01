@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Package, Truck, FileText } from "lucide-react";
+import { Package, Truck, FileText, Sparkles } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import api from "@/lib/api";
+import { toast } from "sonner";
 import { ProvidersList } from "@/components/purchases/ProvidersList";
 import { OrdersList } from "@/components/purchases/OrdersList";
 
@@ -10,6 +13,23 @@ type Tab = "orders" | "providers";
 
 export default function PurchasesPage() {
     const [activeTab, setActiveTab] = useState<Tab>("orders");
+    const queryClient = useQueryClient();
+
+    const autoRestockMutation = useMutation({
+        mutationFn: async () => (await api.post("/purchases/auto-restock")).data,
+        onSuccess: (res: any) => {
+            if (res.created_orders_count > 0) {
+                toast.success(res.message || `Se crearon ${res.created_orders_count} borrador(es) de compra.`);
+                setActiveTab("orders");
+                queryClient.invalidateQueries({ queryKey: ["purchases"] });
+            } else {
+                toast.info(res.message || "No hay productos con stock bajo en este momento.");
+            }
+        },
+        onError: (err: any) => {
+            toast.error(err?.response?.data?.detail || "Error al generar órdenes automáticas");
+        },
+    });
 
     return (
         <div className="space-y-6">
@@ -23,6 +43,16 @@ export default function PurchasesPage() {
                         Gestiona tus pedidos de reposición
                     </p>
                 </div>
+
+                <button
+                    type="button"
+                    onClick={() => autoRestockMutation.mutate()}
+                    disabled={autoRestockMutation.isPending}
+                    className="inline-flex items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-sm font-bold text-white hover:bg-amber-600 disabled:opacity-50 transition-colors cursor-pointer shadow-xs"
+                >
+                    <Sparkles className="h-4 w-4" />
+                    {autoRestockMutation.isPending ? "Analizando stock..." : "Reabastecer Stock Bajo"}
+                </button>
             </div>
 
             {/* Tabs Navigation */}

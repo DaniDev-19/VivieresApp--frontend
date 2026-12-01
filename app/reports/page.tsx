@@ -18,6 +18,8 @@ import {
     Landmark,
     Scale,
     Wallet,
+    HandCoins,
+    Receipt,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -70,6 +72,52 @@ export default function ReportsPage() {
     const [finEndDate, setFinEndDate] = useState("");
     const [balanceCutoffDate, setBalanceCutoffDate] = useState("");
     const [loadingFinancial, setLoadingFinancial] = useState<string | null>(null);
+
+    // Operational Reports State (Fiados, Gastos, Arqueos de Caja)
+    const [creditStatusFilter, setCreditStatusFilter] = useState<string>("all");
+    const [expStartDate, setExpStartDate] = useState("");
+    const [expEndDate, setExpEndDate] = useState("");
+    const [expCategory, setExpCategory] = useState("ALL");
+    const [cashStartDate, setCashStartDate] = useState("");
+    const [cashEndDate, setCashEndDate] = useState("");
+    const [loadingOperational, setLoadingOperational] = useState<string | null>(null);
+
+    const downloadOperationalReport = async (
+        type: "credits" | "expenses" | "cash-sessions",
+        format: "pdf" | "excel"
+    ) => {
+        const key = `${type}-${format}`;
+        try {
+            setLoadingOperational(key);
+            const params: Record<string, string> = { format };
+            if (type === "credits" && creditStatusFilter !== "all") {
+                params.status_filter = creditStatusFilter;
+            } else if (type === "expenses") {
+                if (expStartDate) params.start_date = expStartDate;
+                if (expEndDate) params.end_date = expEndDate;
+                if (expCategory && expCategory !== "ALL") params.category = expCategory;
+            } else if (type === "cash-sessions") {
+                if (cashStartDate) params.start_date = cashStartDate;
+                if (cashEndDate) params.end_date = cashEndDate;
+            }
+            const response = await api.get(`/reports/${type}/export`, {
+                params,
+                responseType: "blob",
+            });
+            const names = {
+                credits: "Reporte_Fiados",
+                expenses: "Reporte_Gastos",
+                "cash-sessions": "Reporte_Arqueos_Caja",
+            };
+            triggerOpenOrDownload(response.data, names[type]);
+            toast.success(`${names[type].replace(/_/g, " ")} (${format.toUpperCase()}) generado con éxito`);
+        } catch (error) {
+            console.error(error);
+            toast.error("Error al generar el reporte");
+        } finally {
+            setLoadingOperational(null);
+        }
+    };
 
     const downloadFinancialReport = async (
         type: "income-statement" | "balance-sheet" | "cash-flow",
@@ -464,6 +512,7 @@ export default function ReportsPage() {
                     {[
                         { id: "sales", name: "Ventas", icon: FileText },
                         { id: "financial", name: "Estados Financieros", icon: Landmark },
+                        { id: "operations", name: "Fiados, Gastos y Caja", icon: HandCoins },
                         { id: "inventory", name: "Inventario", icon: Package },
                         { id: "labels", name: "Etiquetas", icon: Tag },
                         { id: "rankings", name: "Rankings", icon: Trophy },
@@ -1578,6 +1627,184 @@ export default function ReportsPage() {
                                         className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
                                     >
                                         {loadingFinancial === "cash-flow-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                        Excel
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                )}
+
+                {activeTab === "operations" && (
+                    <div className="space-y-6">
+                        <div className="grid gap-5 md:grid-cols-2 lg:grid-cols-3">
+                            {/* 1. Reporte de Fiados (Cuentas por Cobrar) */}
+                            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900 flex flex-col justify-between gap-4">
+                                <div className="space-y-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-300">
+                                            <HandCoins className="h-5 w-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-gray-900 dark:text-white">Cuentas por Cobrar (Fiados)</h3>
+                                            <p className="text-xs text-gray-500">Deudas pendientes, abonadas y pagadas</p>
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-gray-500 mb-1">Filtrar por Estado</label>
+                                        <Select value={creditStatusFilter} onValueChange={setCreditStatusFilter}>
+                                            <SelectTrigger className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                                                <SelectValue placeholder="Estado" />
+                                            </SelectTrigger>
+                                            <SelectContent position="popper">
+                                                <SelectItem value="all">Todas las cuentas</SelectItem>
+                                                <SelectItem value="pending">Solo Pendientes</SelectItem>
+                                                <SelectItem value="partial">Solo Abonos Parciales</SelectItem>
+                                                <SelectItem value="paid">Solo Pagadas</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    <button
+                                        onClick={() => downloadOperationalReport("credits", "pdf")}
+                                        disabled={loadingOperational !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingOperational === "credits-pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                                        PDF
+                                    </button>
+                                    <button
+                                        onClick={() => downloadOperationalReport("credits", "excel")}
+                                        disabled={loadingOperational !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingOperational === "credits-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                        Excel
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* 2. Reporte de Gastos Operativos */}
+                            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900 flex flex-col justify-between gap-4">
+                                <div className="space-y-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-rose-50 text-rose-600 dark:bg-rose-950/60 dark:text-rose-300">
+                                            <Receipt className="h-5 w-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-gray-900 dark:text-white">Gastos Operativos</h3>
+                                            <p className="text-xs text-gray-500">Egresos detallados por fecha y categoría</p>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Inicio</label>
+                                            <input
+                                                type="date"
+                                                value={expStartDate}
+                                                onChange={(e) => setExpStartDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Fin</label>
+                                            <input
+                                                type="date"
+                                                value={expEndDate}
+                                                onChange={(e) => setExpEndDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                    </div>
+                                    <div>
+                                        <label className="block text-[11px] font-semibold text-gray-500 mb-1">Categoría</label>
+                                        <Select value={expCategory} onValueChange={setExpCategory}>
+                                            <SelectTrigger className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                                                <SelectValue placeholder="Categoría" />
+                                            </SelectTrigger>
+                                            <SelectContent position="popper">
+                                                <SelectItem value="ALL">Todas las categorías</SelectItem>
+                                                <SelectItem value="Alquiler">Alquiler</SelectItem>
+                                                <SelectItem value="Servicios (Luz/Agua/Internet)">Servicios (Luz/Agua/Internet)</SelectItem>
+                                                <SelectItem value="Nómina / Sueldos">Nómina / Sueldos</SelectItem>
+                                                <SelectItem value="Transporte / Fletes">Transporte / Fletes</SelectItem>
+                                                <SelectItem value="Mantenimiento">Mantenimiento</SelectItem>
+                                                <SelectItem value="Impuestos / Tasas">Impuestos / Tasas</SelectItem>
+                                                <SelectItem value="Papelería / Insumos">Papelería / Insumos</SelectItem>
+                                                <SelectItem value="Otros">Otros</SelectItem>
+                                            </SelectContent>
+                                        </Select>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    <button
+                                        onClick={() => downloadOperationalReport("expenses", "pdf")}
+                                        disabled={loadingOperational !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingOperational === "expenses-pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                                        PDF
+                                    </button>
+                                    <button
+                                        onClick={() => downloadOperationalReport("expenses", "excel")}
+                                        disabled={loadingOperational !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingOperational === "expenses-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
+                                        Excel
+                                    </button>
+                                </div>
+                            </div>
+
+                            {/* 3. Reporte de Arqueos de Caja */}
+                            <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-xs dark:border-gray-800 dark:bg-gray-900 flex flex-col justify-between gap-4">
+                                <div className="space-y-3">
+                                    <div className="flex items-center gap-3">
+                                        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-300">
+                                            <Wallet className="h-5 w-5" />
+                                        </div>
+                                        <div>
+                                            <h3 className="text-base font-bold text-gray-900 dark:text-white">Arqueos de Caja (Turnos)</h3>
+                                            <p className="text-xs text-gray-500">Apertura, esperado, contado y diferencias</p>
+                                        </div>
+                                    </div>
+                                    <div className="grid grid-cols-2 gap-2">
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Inicio</label>
+                                            <input
+                                                type="date"
+                                                value={cashStartDate}
+                                                onChange={(e) => setCashStartDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                        <div>
+                                            <label className="block text-[11px] font-semibold text-gray-500 mb-1">Fin</label>
+                                            <input
+                                                type="date"
+                                                value={cashEndDate}
+                                                onChange={(e) => setCashEndDate(e.target.value)}
+                                                className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2 text-xs dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                            />
+                                        </div>
+                                    </div>
+                                </div>
+                                <div className="grid grid-cols-2 gap-2.5">
+                                    <button
+                                        onClick={() => downloadOperationalReport("cash-sessions", "pdf")}
+                                        disabled={loadingOperational !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingOperational === "cash-sessions-pdf" ? <Loader2 className="h-4 w-4 animate-spin" /> : <FileText className="h-4 w-4" />}
+                                        PDF
+                                    </button>
+                                    <button
+                                        onClick={() => downloadOperationalReport("cash-sessions", "excel")}
+                                        disabled={loadingOperational !== null}
+                                        className="cursor-pointer inline-flex items-center justify-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-emerald-700 disabled:opacity-50 transition-colors"
+                                    >
+                                        {loadingOperational === "cash-sessions-excel" ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}
                                         Excel
                                     </button>
                                 </div>

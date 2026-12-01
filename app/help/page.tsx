@@ -24,6 +24,9 @@ import {
     Download,
     Wrench,
     Loader2,
+    Wallet,
+    HandCoins,
+    DollarSign,
 } from "lucide-react";
 import api from "@/lib/api";
 import { toast } from "sonner";
@@ -113,6 +116,7 @@ const HELP_SECTIONS: HelpSection[] = [
         steps: [
             "Registra tus proveedores con su RIF e información de contacto.",
             "Crea órdenes de compra seleccionando los productos y cantidades solicitadas.",
+            "Reabastecimiento Automático: Pulsa 'Reabastecer Stock Bajo' para detectar todos los productos en o por debajo de su stock mínimo y generar automáticamente borradores de compra agrupados por proveedor.",
             "Al recibir la mercancía, confirma la orden para que las unidades se sumen automáticamente a tu inventario.",
         ],
     },
@@ -184,6 +188,44 @@ const HELP_SECTIONS: HelpSection[] = [
         ],
         tip: "Por seguridad, la carpeta de respaldos es privada y únicamente el usuario Administrador puede ver, crear, descargar o eliminar copias de seguridad.",
     },
+    {
+        id: "caja",
+        title: "12. Control de Caja por Turno (Arqueo)",
+        subtitle: "Apertura de gaveta, entradas/salidas manuales y arqueo de cierre.",
+        icon: Wallet,
+        colorClass: "text-indigo-600 bg-indigo-50 dark:bg-indigo-950/50 dark:text-indigo-400",
+        steps: [
+            "Al iniciar tu jornada, entra en 'Caja (Turnos)' (o desde el acceso rápido 'Caja' en el POS) e ingresa el fondo inicial de efectivo en USD y Bolívares.",
+            "Durante el turno puedes registrar 'Movimientos Manuales' (entradas o salidas de efectivo por vueltos, compra de insumos menores, etc.) con su motivo.",
+            "Al finalizar, pulsa 'Cerrar Caja (Arqueo)', cuenta el efectivo físico en gaveta e ingrésalo: el sistema compara lo contado contra lo esperado y calcula si hubo sobrante o faltante.",
+            "El Administrador puede consultar el historial completo de arqueos de todos los cajeros.",
+        ],
+    },
+    {
+        id: "creditos",
+        title: "13. Cuentas por Cobrar (Fiado / Crédito)",
+        subtitle: "Ventas a crédito, registro de abonos en USD o Bs. y recordatorios por WhatsApp.",
+        icon: HandCoins,
+        colorClass: "text-amber-600 bg-amber-50 dark:bg-amber-950/50 dark:text-amber-400",
+        steps: [
+            "En el POS, selecciona un cliente y activa la casilla 'Venta a Crédito (Fiado)'. Puedes registrar un abono inicial o dejar el saldo completo pendiente.",
+            "En el módulo 'Cuentas por Cobrar' visualizas el total pendiente por cobrar, filtras por estado (Pendientes, Parciales, Pagados) y buscas por cliente.",
+            "Pulsa 'Abonar' en cualquier cuenta para registrar pagos parciales o totales en Dólares o Bolívares (calculados a tasa BCV).",
+            "Usa el botón 'WhatsApp' para enviar un recordatorio amable con el saldo pendiente directo al teléfono del cliente.",
+        ],
+    },
+    {
+        id: "gastos",
+        title: "14. Gastos Operativos",
+        subtitle: "Registro de alquiler, servicios, nómina y egresos del negocio.",
+        icon: DollarSign,
+        colorClass: "text-rose-600 bg-rose-50 dark:bg-rose-950/50 dark:text-rose-400",
+        steps: [
+            "En 'Gastos' (solo Administrador) registra egresos operativos como alquiler, luz, agua, internet, nómina, fletes o mantenimiento.",
+            "Ingresa el monto en USD o Bolívares; el sistema guarda la conversión histórica a la tasa BCV del día.",
+            "Todos los gastos registrados se descuentan automáticamente en tu Estado de Resultados, Balance General y Flujo de Efectivo para reflejar la ganancia neta real.",
+        ],
+    },
 ];
 
 const ROLES_INFO = [
@@ -228,12 +270,13 @@ export default function HelpPage() {
             const url = window.URL.createObjectURL(new Blob([res.data], { type: "application/pdf" }));
             const link = document.createElement("a");
             link.href = url;
-            link.setAttribute("download", filename);
+            link.target = "_blank";
+            link.rel = "noopener noreferrer";
             document.body.appendChild(link);
             link.click();
             link.remove();
-            window.URL.revokeObjectURL(url);
-            toast.success(`${filename} descargado`);
+            setTimeout(() => window.URL.revokeObjectURL(url), 60_000);
+            toast.success(`${filename} abierto en una nueva pestaña`);
         } catch {
             toast.error("No se pudo descargar el manual en PDF");
         } finally {

@@ -67,6 +67,8 @@ export default function InventoryPage() {
     const [productToDelete, setProductToDelete] = useState<number | null>(null);
     const [selectedCategory, setSelectedCategory] = useState<number | null>(null);
     const [selectedProvider, setSelectedProvider] = useState<number | null>(null);
+    const [minPrice, setMinPrice] = useState<string>("");
+    const [maxPrice, setMaxPrice] = useState<string>("");
     const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
     const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
     const [isBulkWebModalOpen, setIsBulkWebModalOpen] = useState(false);
@@ -131,16 +133,20 @@ export default function InventoryPage() {
 
 
     const debouncedSearch = useDebounce(search, 350);
+    const debouncedMinPrice = useDebounce(minPrice, 350);
+    const debouncedMaxPrice = useDebounce(maxPrice, 350);
 
 
     const { data: products, isLoading, isPlaceholderData } = useQuery<Product[]>({
 
-        queryKey: ["products", page, debouncedSearch, selectedCategory, selectedProvider],
+        queryKey: ["products", page, debouncedSearch, selectedCategory, selectedProvider, debouncedMinPrice, debouncedMaxPrice],
         queryFn: async () => {
             const params = {
                 search: debouncedSearch.trim() || undefined,
                 category_id: selectedCategory ?? undefined,
                 provider_id: selectedProvider ?? undefined,
+                min_price: debouncedMinPrice !== "" ? parseFloat(debouncedMinPrice) : undefined,
+                max_price: debouncedMaxPrice !== "" ? parseFloat(debouncedMaxPrice) : undefined,
                 skip: (page - 1) * limit,
                 limit
             };
@@ -256,7 +262,7 @@ export default function InventoryPage() {
                         className="flex cursor-pointer items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                     >
                         <Percent className="mr-2 h-4 w-4" />
-                        Ajuste Precios (%) {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}
+                        Ajuste Precios / Margen {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}
                     </button>
                     <button
                         onClick={() => setIsBulkWebModalOpen(true)}
@@ -355,6 +361,43 @@ export default function InventoryPage() {
                         compact
                         className="w-full sm:w-44 md:w-48 shrink-0"
                     />
+                )}
+            </div>
+
+            {/* Filtro por Rango de Precios (Mobile-first) */}
+            <div className="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2.5">
+                <div className="relative sm:w-40">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">Mín $</span>
+                    <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="0.00"
+                        value={minPrice}
+                        onChange={(e) => { setMinPrice(e.target.value); setPage(1); }}
+                        className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-12 pr-3 text-sm font-medium outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:border-gray-800 dark:bg-gray-900 dark:text-white"
+                    />
+                </div>
+                <div className="relative sm:w-40">
+                    <span className="absolute left-3 top-1/2 -translate-y-1/2 text-xs font-bold text-gray-400">Máx $</span>
+                    <input
+                        type="number"
+                        step="0.01"
+                        min="0"
+                        placeholder="Sin límite"
+                        value={maxPrice}
+                        onChange={(e) => { setMaxPrice(e.target.value); setPage(1); }}
+                        className="w-full rounded-xl border border-gray-200 bg-white py-2 pl-13 pr-3 text-sm font-medium outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:border-gray-800 dark:bg-gray-900 dark:text-white"
+                    />
+                </div>
+                {(minPrice || maxPrice) && (
+                    <button
+                        type="button"
+                        onClick={() => { setMinPrice(""); setMaxPrice(""); setPage(1); }}
+                        className="col-span-2 sm:col-span-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-gray-300 cursor-pointer"
+                    >
+                        Limpiar rango
+                    </button>
                 )}
             </div>
 
@@ -672,6 +715,8 @@ export default function InventoryPage() {
                 onClose={() => setIsBulkPriceModalOpen(false)}
                 categories={categories}
                 selectedProductIds={selectedProductIds}
+                initialMinPrice={minPrice}
+                initialMaxPrice={maxPrice}
                 onSuccess={() => setSelectedProductIds([])}
             />
 

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useRef, useEffect } from "react";
+import Link from "next/link";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { useSalesStore, ExchangeRates } from "@/store/salesStore";
@@ -18,6 +19,7 @@ import {
   Truck,
   Filter,
   Camera,
+  Wallet,
 } from "lucide-react";
 import { motion, AnimatePresence } from "framer-motion";
 import { toast } from "sonner";
@@ -99,6 +101,8 @@ export default function POSPage() {
   const [hasDelivery, setHasDelivery] = useState(false);
   const [deliveryAmount, setDeliveryAmount] = useState(0);
   const [chargeBinanceTax, setChargeBinanceTax] = useState(false);
+  const [isCreditSale, setIsCreditSale] = useState(false);
+  const [creditInitialPay, setCreditInitialPay] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
   const [mobileTab, setMobileTab] = useState<"products" | "cart">("products");
 
@@ -173,6 +177,7 @@ export default function POSPage() {
     { value: "Efectivo_USD", label: "Efectivo USD" },
     { value: "Efectivo_BS", label: "Efectivo BS" },
     { value: "Pago_Movil", label: "Pago Móvil" },
+    { value: "Punto_de_Venta", label: "Punto de Venta" },
     { value: "Binance", label: "Binance" },
     { value: "Cashea", label: "Cashea" },
     { value: "Zinli", label: "Zinli" },
@@ -353,11 +358,17 @@ export default function POSPage() {
       setIsProcessing(false);
       setHasDelivery(false);
       setDeliveryAmount(0);
+      setIsCreditSale(false);
+      setCreditInitialPay("");
     }
   });
 
   const handleCheckout = () => {
     if (cart.length === 0) return;
+    if (isCreditSale && !selectedCustomer) {
+      toast.error("Debes seleccionar un cliente para registrar una venta a crédito (fiado).");
+      return;
+    }
     setIsProcessing(true);
     toast.loading("Procesando venta... Por favor espera unos segundos", { id: "sale-processing" });
 
@@ -366,7 +377,7 @@ export default function POSPage() {
     let paymentRate = 1.0;
     let paymentAmount = totalUSD() + (hasDelivery ? deliveryAmount : 0);
 
-    if (paymentMethod === "Efectivo_BS" || paymentMethod === "Pago_Movil" || paymentMethod === "Cashea") {
+    if (paymentMethod === "Efectivo_BS" || paymentMethod === "Pago_Movil" || paymentMethod === "Punto_de_Venta" || paymentMethod === "Cashea") {
       paymentCurrency = "VES";
       paymentRate = rates?.BCV || 1.0;
       paymentAmount = (totalUSD() + totalTax() + (hasDelivery ? deliveryAmount : 0)) * paymentRate;
@@ -380,24 +391,44 @@ export default function POSPage() {
       paymentAmount = totalUSD() + (hasDelivery ? deliveryAmount : 0);
     }
 
+    let paymentsPayload = [
+      {
+        method: paymentMethod,
+        amount: Number(paymentAmount.toFixed(2)),
+        currency: paymentCurrency,
+        exchange_rate: paymentRate
+      }
+    ];
+
+    if (isCreditSale) {
+      const initialUsd = Math.max(0, parseFloat(creditInitialPay || "0") || 0);
+      if (initialUsd <= 0) {
+        paymentsPayload = [];
+      } else {
+        const amtInPayCurrency = paymentCurrency === "VES" ? initialUsd * paymentRate : initialUsd;
+        paymentsPayload = [
+          {
+            method: paymentMethod,
+            amount: Number(amtInPayCurrency.toFixed(2)),
+            currency: paymentCurrency,
+            exchange_rate: paymentRate
+          }
+        ];
+      }
+    }
+
     const payload = {
       items: cart.map(item => ({
         product_id: item.product_id,
         quantity: item.quantity,
         matched_price: item.price
       })),
-      payments: [
-        {
-          method: paymentMethod,
-          amount: Number(paymentAmount.toFixed(2)),
-          currency: paymentCurrency,
-          exchange_rate: paymentRate
-        }
-      ],
+      payments: paymentsPayload,
       customer_id: selectedCustomer?.id || 0,
       has_delivery: hasDelivery,
       delivery_amount_usd: hasDelivery ? deliveryAmount : 0,
-      charge_binance_tax: chargeBinanceTax
+      charge_binance_tax: chargeBinanceTax,
+      is_credit: isCreditSale
     };
 
     salesMutation.mutate(payload);
@@ -410,11 +441,10 @@ export default function POSPage() {
         <button
           type="button"
           onClick={() => setMobileTab("products")}
-          className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
-            mobileTab === "products"
-              ? "bg-white text-indigo-600 shadow-sm dark:bg-gray-800 dark:text-indigo-400"
-              : "text-gray-500 dark:text-gray-400"
-          }`}
+          className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${mobileTab === "products"
+            ? "bg-white text-indigo-600 shadow-sm dark:bg-gray-800 dark:text-indigo-400"
+            : "text-gray-500 dark:text-gray-400"
+            }`}
         >
           <Search className="h-3.5 w-3.5" />
           <span>Productos</span>
@@ -422,11 +452,10 @@ export default function POSPage() {
         <button
           type="button"
           onClick={() => setMobileTab("cart")}
-          className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${
-            mobileTab === "cart"
-              ? "bg-white text-indigo-600 shadow-sm dark:bg-gray-800 dark:text-indigo-400"
-              : "text-gray-500 dark:text-gray-400"
-          }`}
+          className={`cursor-pointer flex items-center justify-center gap-1.5 rounded-lg py-2 text-xs font-bold transition-all ${mobileTab === "cart"
+            ? "bg-white text-indigo-600 shadow-sm dark:bg-gray-800 dark:text-indigo-400"
+            : "text-gray-500 dark:text-gray-400"
+            }`}
         >
           <ShoppingCart className="h-3.5 w-3.5" />
           <span>Carrito</span>
@@ -602,7 +631,7 @@ export default function POSPage() {
         )}
       </div>
 
-      <div className={`w-full min-w-0 shrink-0 flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900 lg:w-72 xl:w-90 lg:h-full ${mobileTab === "cart" ? "flex" : "hidden lg:flex"}`}>
+      <div className={`w-full min-w-0 shrink-0 flex-col overflow-hidden lg:overflow-y-auto rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-800 dark:bg-gray-900 lg:w-90 xl:w-102.5 2xl:w-110 lg:h-full ${mobileTab === "cart" ? "flex" : "hidden lg:flex"}`}>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-gray-100 bg-gray-50 p-2.5 dark:border-gray-800 dark:bg-gray-800/50 sm:p-3">
           <div className="flex min-w-0 items-center gap-2">
             <ShoppingCart className="h-4 w-4 shrink-0 text-indigo-600" />
@@ -671,13 +700,22 @@ export default function POSPage() {
           </div>
         </div>
 
-        <div className="px-4 py-3 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900">
-          <label className="block text-xs font-medium text-gray-500 mb-2">
-            Cliente (Opcional)
-          </label>
+        <div className="px-3 py-2.5 border-b border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 shrink-0">
+          <div className="flex items-center justify-between mb-1.5">
+            <label className="block text-xs font-medium text-gray-500">
+              Cliente {isCreditSale ? "(Obligatorio para Fiado)" : "(Opcional)"}
+            </label>
+            <Link
+              href="/cash-register"
+              className="inline-flex items-center gap-1 rounded-lg bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:text-indigo-300 transition-colors"
+            >
+              <Wallet className="h-3 w-3" />
+              Caja
+            </Link>
+          </div>
 
 
-          <div className="flex flex-col gap-2">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
               <input
@@ -759,7 +797,7 @@ export default function POSPage() {
           )}
         </div>
 
-        <div className="min-w-0 flex-1 overflow-y-auto overflow-x-hidden p-2 sm:p-3 flex flex-col">
+        <div className="min-w-0 min-h-55 flex-1 overflow-y-auto overflow-x-hidden p-2.5 sm:p-3 flex flex-col gap-2">
           <AnimatePresence>
             {cart.map((item) => (
               <motion.div
@@ -890,8 +928,8 @@ export default function POSPage() {
           )}
         </div>
 
-        <div className="p-6 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-200 dark:border-gray-800 rounded-b-2xl shrink-0">
-          <div className="space-y-2 mb-4">
+        <div className="p-3.5 sm:p-4 bg-gray-50 dark:bg-gray-800/50 border-t border-gray-200 dark:border-gray-800 rounded-b-xl shrink-0">
+          <div className="space-y-1.5 mb-3">
             <div className="flex justify-between text-sm">
               <span className="text-gray-500">Subtotal</span>
               <span>{formatCurrency(totalUSD())}</span>
@@ -989,6 +1027,41 @@ export default function POSPage() {
               )}
             </div>
 
+            {/* Venta a Crédito (Fiado) */}
+            <div className="rounded-xl border border-amber-200/80 bg-amber-50/50 p-2.5 dark:border-amber-900/50 dark:bg-amber-950/20 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label
+                  htmlFor="isCreditSale"
+                  className="text-xs font-bold text-amber-800 dark:text-amber-300 cursor-pointer flex items-center gap-2"
+                >
+                  <input
+                    type="checkbox"
+                    id="isCreditSale"
+                    checked={isCreditSale}
+                    onChange={(e) => setIsCreditSale(e.target.checked)}
+                    className="h-4 w-4 rounded text-amber-600 focus:ring-amber-500"
+                  />
+                  Venta a Crédito (Fiado)
+                </label>
+              </div>
+              {isCreditSale && (
+                <div>
+                  <label className="block text-[11px] font-medium text-amber-700 dark:text-amber-400 mb-1">
+                    Abono inicial USD (0 = fiado completo)
+                  </label>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="0.00"
+                    value={creditInitialPay}
+                    onChange={(e) => setCreditInitialPay(e.target.value)}
+                    className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-1.5 text-xs font-bold text-gray-900 dark:border-amber-800 dark:bg-gray-900 dark:text-white"
+                  />
+                </div>
+              )}
+            </div>
+
             <div className="flex justify-between items-baseline text-xl font-bold text-indigo-600 dark:text-indigo-400 pt-2 border-t border-gray-200 dark:border-gray-700">
               <span className="text-gray-900 dark:text-white text-sm">
                 Total USD
@@ -1024,7 +1097,7 @@ export default function POSPage() {
             onClick={handleCheckout}
             disabled={cart.length === 0 || isProcessing}
             title="Procesar cobro de la venta"
-            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 py-4 font-bold text-white shadow-lg shadow-indigo-200 transition-all hover:bg-indigo-700 hover:shadow-indigo-300 disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none"
+            className="flex w-full cursor-pointer items-center justify-center gap-2 rounded-xl bg-indigo-600 py-3 font-bold text-white shadow-lg shadow-indigo-200 transition-all hover:bg-indigo-700 hover:shadow-indigo-300 disabled:cursor-not-allowed disabled:opacity-50 dark:shadow-none"
           >
             {isProcessing ? (
               <Loader2 className="h-5 w-5 animate-spin" />

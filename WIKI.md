@@ -77,6 +77,8 @@ Utilizamos `@tanstack/react-query` para gestionar la comunicación con la API:
 - **Comprobantes y Privacidad en POS**:
   - `SaleTicket`, `ReturnTicket`, `ExchangeTicket` y sus plantillas de correo usan `lib/ticketFormat.ts` para mostrar todos los montos exclusivamente en **Bolívares (`Bs.`)** a 2 decimales.
   - `ProductDetailModal` en modo `posMode` oculta costos, márgenes y ofertas cuando se consulta desde caja.
+  - **Ventas a Crédito (Fiado)**: El POS permite marcar `Venta a Crédito (Fiado)` (requiere cliente seleccionado) con abono inicial opcional en USD/Bs., creando automáticamente la cuenta en `/credits`.
+  - **Control de Caja (`/cash-register`)**, **Gastos (`/expenses`)** y **Reabastecimiento (`/purchases`)**: Interfaces *mobile-first* integradas en `config/roles.ts` según permisos de rol (`admin`, `worker`, `inventory_manager`).
 
 ---
 

@@ -4,7 +4,7 @@ import { useState } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
 import { formatCurrency, getImageUrl, formatWhatsAppLink } from "@/lib/utils";
-import { CheckCircle, XCircle, Phone, Image as ImageIcon, ExternalLink, Clock, Truck, ChevronLeft, ChevronRight, Eye, Trash2 } from "lucide-react";
+import { CheckCircle, XCircle, Phone, Image as ImageIcon, ExternalLink, Clock, Truck, ChevronLeft, ChevronRight, Eye, Trash2, RefreshCw } from "lucide-react";
 import { format } from "date-fns";
 import { es } from "date-fns/locale";
 import { WebOrder, WebOrderItem } from "@/types";
@@ -24,10 +24,11 @@ export default function WebOrdersPage() {
     const [selectedOrder, setSelectedOrder] = useState<WebOrder | null>(null);
 
     // Fetch Orders
-    const { data, isLoading } = useQuery({
+    const { data, isLoading, isFetching, refetch } = useQuery({
         queryKey: ["web-orders", page],
         queryFn: async () => (await api.get(`/web-orders/?skip=${(page - 1) * limit}&limit=${limit}`)).data,
-        refetchInterval: 30000, // Auto refresh every 30 seconds
+        staleTime: 60_000,
+        refetchOnWindowFocus: false,
     });
 
     const orders = data?.items || [];
@@ -108,6 +109,17 @@ export default function WebOrdersPage() {
                     <p className="text-gray-500 dark:text-gray-400 font-medium">Gestiona los pedidos recibidos desde el catálogo público.</p>
                 </div>
 
+                <div className="flex flex-wrap items-center gap-2">
+                    <button
+                        type="button"
+                        onClick={() => refetch()}
+                        disabled={isFetching}
+                        className="cursor-pointer inline-flex items-center gap-2 rounded-2xl border border-gray-200 bg-white px-3.5 py-2 text-xs font-bold text-gray-700 shadow-xs hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-200 dark:hover:bg-gray-800 disabled:opacity-50 transition-colors"
+                    >
+                        <RefreshCw className={`h-4 w-4 text-indigo-600 ${isFetching ? "animate-spin" : ""}`} />
+                        <span>{isFetching ? "Actualizando..." : "Actualizar"}</span>
+                    </button>
+
                 {totalPages > 1 && (
                     <div className="flex items-center gap-2 bg-white dark:bg-gray-900 p-1.5 rounded-2xl border border-gray-100 dark:border-gray-800 shadow-sm">
                         <button
@@ -131,6 +143,7 @@ export default function WebOrdersPage() {
                         </button>
                     </div>
                 )}
+                </div>
             </div>
 
             <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
