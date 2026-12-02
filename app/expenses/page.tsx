@@ -19,6 +19,7 @@ const EXPENSE_PAYMENT_METHODS = [
     "Efectivo BS",
     "Pago Móvil",
     "Punto de Venta",
+    "Biopago",
     "Transferencia",
     "Binance",
     "Cashea",

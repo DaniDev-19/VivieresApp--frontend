@@ -19,6 +19,7 @@ const CREDIT_PAYMENT_METHODS = [
     "Efectivo BS",
     "Pago Móvil",
     "Punto de Venta",
+    "Biopago",
     "Transferencia",
     "Binance",
     "Cashea",
@@ -55,7 +56,7 @@ interface CreditAccount {
     customer_phone: string | null;
     total_amount_usd: number;
     paid_amount_usd: number;
-    remaining_usd: number;
+    balance_usd: number;
     status: "pending" | "partial" | "paid";
     due_date: string | null;
     notes: string | null;
@@ -148,7 +149,8 @@ export default function CreditsPage() {
 
     const whatsappReminderUrl = (c: CreditAccount) => {
         if (!c.customer_phone) return null;
-        const msg = `Hola ${c.customer_name}, te recordamos amablemente tu saldo pendiente de $${c.remaining_usd.toFixed(
+        const bal = c.balance_usd ?? 0;
+        const msg = `Hola ${c.customer_name}, te recordamos amablemente tu saldo pendiente de $${bal.toFixed(
             2
         )} (Venta #${c.sale_id}). ¡Muchas gracias!`;
         return formatWhatsAppLink(c.customer_phone, msg);
@@ -261,7 +263,7 @@ export default function CreditsPage() {
                                         <div>
                                             <span className="block text-gray-400">Resta</span>
                                             <span className="font-extrabold text-rose-600">
-                                                ${c.remaining_usd.toFixed(2)}
+                                                ${(c.balance_usd ?? 0).toFixed(2)}
                                             </span>
                                         </div>
                                     </div>
@@ -272,7 +274,8 @@ export default function CreditsPage() {
                                                 type="button"
                                                 onClick={() => {
                                                     setSelectedCredit(c);
-                                                    setPayAmount(c.remaining_usd.toFixed(2));
+                                                    setPayCurrency("USD");
+                                                    setPayAmount((c.balance_usd ?? 0).toFixed(2));
                                                 }}
                                                 className="flex-1 inline-flex items-center justify-center gap-1.5 rounded-xl bg-indigo-600 py-2 text-xs font-bold text-white cursor-pointer"
                                             >
@@ -334,7 +337,7 @@ export default function CreditsPage() {
                                                 ${c.paid_amount_usd.toFixed(2)}
                                             </td>
                                             <td className="py-3 px-4 font-extrabold text-rose-600">
-                                                ${c.remaining_usd.toFixed(2)}
+                                                ${(c.balance_usd ?? 0).toFixed(2)}
                                             </td>
                                             <td className="py-3 px-4">{badgeFor(c.status)}</td>
                                             <td className="py-3 px-4 text-right">
@@ -344,7 +347,8 @@ export default function CreditsPage() {
                                                             type="button"
                                                             onClick={() => {
                                                                 setSelectedCredit(c);
-                                                                setPayAmount(c.remaining_usd.toFixed(2));
+                                                                setPayCurrency("USD");
+                                                                setPayAmount((c.balance_usd ?? 0).toFixed(2));
                                                             }}
                                                             className="inline-flex items-center gap-1 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-indigo-700 cursor-pointer"
                                                         >
@@ -391,8 +395,8 @@ export default function CreditsPage() {
                         <div className="rounded-xl bg-amber-50 p-3 text-xs text-amber-800 dark:bg-amber-950/40 dark:text-amber-300 flex justify-between">
                             <span>Saldo pendiente actual:</span>
                             <span className="font-extrabold">
-                                ${selectedCredit.remaining_usd.toFixed(2)} (Bs.{" "}
-                                {(selectedCredit.remaining_usd * bcvRate).toLocaleString("es-VE", {
+                                ${(selectedCredit.balance_usd ?? 0).toFixed(2)} (Bs.{" "}
+                                {((selectedCredit.balance_usd ?? 0) * bcvRate).toLocaleString("es-VE", {
                                     minimumFractionDigits: 2,
                                 })}
                                 )
@@ -404,7 +408,16 @@ export default function CreditsPage() {
                                 <label className="block text-xs font-semibold text-gray-500 mb-1">Moneda</label>
                                 <Select
                                     value={payCurrency}
-                                    onValueChange={(v) => setPayCurrency(v as "USD" | "VES")}
+                                    onValueChange={(v) => {
+                                        const nextCur = v as "USD" | "VES";
+                                        setPayCurrency(nextCur);
+                                        const bal = selectedCredit.balance_usd ?? 0;
+                                        if (nextCur === "VES") {
+                                            setPayAmount((bal * bcvRate).toFixed(2));
+                                        } else {
+                                            setPayAmount(bal.toFixed(2));
+                                        }
+                                    }}
                                 >
                                     <SelectTrigger className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm dark:border-gray-700 dark:bg-gray-800 dark:text-white">
                                         <SelectValue placeholder="Moneda" />
@@ -428,8 +441,31 @@ export default function CreditsPage() {
                                     onChange={(e) => setPayAmount(e.target.value)}
                                     className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5 text-sm font-bold dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                                 />
+                                {payAmount && (
+                                    <p className="mt-1 text-[11px] text-gray-400">
+                                        {payCurrency === "USD"
+                                            ? `≈ Bs. ${((parseFloat(payAmount) || 0) * bcvRate).toLocaleString("es-VE", { minimumFractionDigits: 2 })}`
+                                            : `≈ $${(bcvRate > 0 ? (parseFloat(payAmount) || 0) / bcvRate : 0).toFixed(2)} USD`}
+                                    </p>
+                                )}
                             </div>
                         </div>
+
+                        {selectedCredit.payments && selectedCredit.payments.length > 0 && (
+                            <div className="rounded-xl border border-gray-200 bg-gray-50 p-2.5 text-xs dark:border-gray-800 dark:bg-gray-800/50 space-y-1 max-h-28 overflow-y-auto">
+                                <p className="font-bold text-gray-600 dark:text-gray-300">Abonos anteriores:</p>
+                                {selectedCredit.payments.map((p) => (
+                                    <div key={p.id} className="flex justify-between text-gray-500 dark:text-gray-400">
+                                        <span>
+                                            {format(new Date(p.created_at), "dd/MM/yyyy")} • {p.payment_method}
+                                        </span>
+                                        <span className="font-semibold text-emerald-600">
+                                            +${Number(p.amount_usd).toFixed(2)}
+                                        </span>
+                                    </div>
+                                ))}
+                            </div>
+                        )}
 
                         <div>
                             <label className="block text-xs font-semibold text-gray-500 mb-1">Método de Pago</label>

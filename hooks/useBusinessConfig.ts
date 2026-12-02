@@ -12,6 +12,7 @@ export interface BusinessConfig {
         address: string;
         email: string;
         instagram: string;
+        logo_url?: string;
         maps_embed_url?: string;
     };
     payment_methods: {
@@ -59,6 +60,7 @@ export const DEFAULT_BUSINESS_CONFIG: BusinessConfig = {
         address: process.env.NEXT_PUBLIC_BUSINESS_ADDRESS || "Venezuela",
         email: process.env.NEXT_PUBLIC_BUSINESS_EMAIL || "",
         instagram: process.env.NEXT_PUBLIC_BUSINESS_IG || "",
+        logo_url: "",
         maps_embed_url: "https://www.google.com/maps/embed?pb=!1m13!1m8!1m3!1d3922.0117771239097!2d-71.6229949!3d10.5782509!3m2!1i1024!2i768!4f13.1!3m2!1m1!2zMTDCsDM0JzQxLjciTiA3McKwMzcnMjIuOCJX!5e0!3m2!1ses!2sve!4v1766962895880!5m2!1ses!2sve",
     },
     payment_methods: {

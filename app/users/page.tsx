@@ -33,7 +33,7 @@ export default function UsersPage() {
     const limit = 10;
 
     // 1. Fetch Users
-    const { data: users, isLoading, isPlaceholderData } = useQuery({
+    const { data: usersData, isLoading, isPlaceholderData } = useQuery<{ items: any[]; total: number }>({
         queryKey: ["users", page, search],
         queryFn: async () => {
             const params = {
@@ -41,11 +41,14 @@ export default function UsersPage() {
                 limit,
                 search: search || undefined
             };
-            const { data } = await api.get("/users/", { params });
-            return data;
+            const res = await api.get("/users/", { params });
+            const total = Number(res.headers["x-total-count"] ?? res.data?.length ?? 0);
+            return { items: res.data, total };
         },
         placeholderData: (previousData) => previousData,
     });
+    const users = usersData?.items;
+    const totalPages = Math.max(1, Math.ceil((usersData?.total ?? 0) / limit));
 
     // Reset page when search changes
     const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -391,6 +394,7 @@ export default function UsersPage() {
             {/* Pagination */}
             <Pagination
                 page={page}
+                totalPages={totalPages}
                 hasNextPage={users?.length === limit}
                 onPageChange={setPage}
                 isLoading={isPlaceholderData}

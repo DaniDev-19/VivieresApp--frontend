@@ -1,13 +1,15 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, X, Mail, Eye, MessageCircle } from "lucide-react";
+import { Download, X, Mail, Eye, MessageCircle, Printer } from "lucide-react";
 import Barcode from "react-barcode";
 import { QRCodeCanvas } from "qrcode.react";
 import { jsPDF } from "jspdf";
 import axios from "axios";
 import api from "@/lib/api";
 import { toast } from "sonner";
+import { getImageUrl } from "@/lib/utils";
+import { printPdfOnServer } from "@/lib/serverPrint";
 import { formatBs, getPaymentAmountBs } from "@/lib/ticketFormat";
 import { useBusinessConfig } from "@/hooks/useBusinessConfig";
 
@@ -37,6 +39,17 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
     const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
     const [emailAddress, setEmailAddress] = useState(sale.customer_email || "");
     const [isSendingEmail, setIsSendingEmail] = useState(false);
+    const [isServerPrinting, setIsServerPrinting] = useState(false);
+
+    const handleServerPrint = async () => {
+        setIsServerPrinting(true);
+        try {
+            const doc = getExactPDFDoc();
+            await printPdfOnServer(doc.output("blob"), `Ticket_Venta_${sale.id}.pdf`);
+        } finally {
+            setIsServerPrinting(false);
+        }
+    };
 
     const handleSendEmailClick = () => {
         setEmailAddress(sale.customer_email || "");
@@ -400,6 +413,15 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                             Imprimir / Ver
                         </button>
                         <button
+                            onClick={handleServerPrint}
+                            disabled={isServerPrinting}
+                            className="flex items-center gap-1 rounded-full bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-700 shadow transition-colors disabled:opacity-50 cursor-pointer"
+                            title="Imprimir directamente en la impresora conectada al PC servidor"
+                        >
+                            <Printer className="h-3 w-3" />
+                            {isServerPrinting ? "Enviando..." : "Imp. Servidor"}
+                        </button>
+                        <button
                             onClick={handleDownloadPDF}
                             className="flex items-center gap-1 rounded-full bg-indigo-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-indigo-700 shadow transition-colors"
                             title="Descargar PDF"
@@ -421,7 +443,16 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                 <div className="overflow-y-auto flex-1 min-h-0 custom-scrollbar px-4 py-3 bg-neutral-50/50">
                     <div className="ticket-body mx-auto max-w-65 flex flex-col items-center text-center font-mono text-[10px] text-black leading-tight bg-white p-3 border border-gray-200 rounded shadow-sm">
                         <div className="mb-1.5 w-full">
-                            <h2 className="text-sm font-bold uppercase tracking-wider mb-0.5">{biz.name || "Víveres App"}</h2>
+                            <div className="flex items-center justify-center gap-2 mb-0.5">
+                                {biz.logo_url && (
+                                    <img
+                                        src={getImageUrl(biz.logo_url) || ""}
+                                        alt={biz.name || "Logo"}
+                                        className="h-8 w-8 shrink-0 rounded object-contain"
+                                    />
+                                )}
+                                <h2 className="text-sm font-bold uppercase tracking-wider">{biz.name || "Víveres App"}</h2>
+                            </div>
                             <p className="text-[9px] text-gray-500 italic mb-1.5">{biz.description || "\"Calidad y servicio a tu puerta\""}</p>
                             <div className="border-y border-dashed border-gray-400 py-1 uppercase text-[8px] space-y-0.5">
                                 <div className="font-bold">RIF: {biz.rif || "J-12345678-9"}</div>
@@ -511,7 +542,10 @@ export function SaleTicket({ sale, rates, onClose }: SaleTicketProps) {
                             <div className="text-[8.5px] font-bold mb-0.5 text-left uppercase border-b border-gray-200">Métodos de Pago</div>
                             {sale.payments?.map((p, idx) => (
                                 <div key={idx} className="flex justify-between text-[8.5px] mb-0.5">
-                                    <span className="uppercase text-gray-600">{p.method.replace('_', ' ')}</span>
+                                    <span className="uppercase text-gray-600">
+                                        {p.method.replace('_', ' ')}
+                                        {p.reference ? ` (Ref: ${p.reference})` : ""}
+                                    </span>
                                     <span className="font-medium">
                                         {formatBs(getPaymentAmountBs(p, effectiveRate))}
                                     </span>

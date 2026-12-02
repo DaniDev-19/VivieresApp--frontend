@@ -1,10 +1,11 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Building2, CreditCard, Truck, Save, Loader2 } from "lucide-react";
+import { Building2, CreditCard, Truck, Save, Loader2, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "sonner";
 import api from "@/lib/api";
+import { getImageUrl } from "@/lib/utils";
 import { BusinessConfig, useBusinessConfig } from "@/hooks/useBusinessConfig";
 import { useAuthStore } from "@/store/authStore";
 
@@ -15,10 +16,63 @@ export function BusinessConfigForm() {
     const { config } = useBusinessConfig();
 
     const [form, setForm] = useState<BusinessConfig>(config);
+    const [isUploadingLogo, setIsUploadingLogo] = useState(false);
+    const isDirtyRef = useRef(false);
 
     useEffect(() => {
-        setForm(config);
+        if (!isDirtyRef.current) {
+            setForm(config);
+        }
     }, [config]);
+
+    const handleLogoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+        const file = e.target.files?.[0];
+        e.target.value = "";
+        if (!file) return;
+        try {
+            setIsUploadingLogo(true);
+            isDirtyRef.current = true;
+            const fd = new FormData();
+            fd.append("file", file);
+            const { data } = await api.post("/uploads/image", fd, {
+                headers: { "Content-Type": "multipart/form-data" },
+            });
+            const nextForm: BusinessConfig = {
+                ...form,
+                business_info: { ...form.business_info, logo_url: data.url },
+            };
+            setForm(nextForm);
+            const saved = (await api.put("/settings/business-config", nextForm)).data as BusinessConfig;
+            isDirtyRef.current = false;
+            setForm(saved);
+            queryClient.setQueryData(["public-config"], saved);
+            queryClient.invalidateQueries({ queryKey: ["public-config"] });
+            toast.success("Logo subido y guardado correctamente");
+        } catch (err: any) {
+            toast.error(err?.response?.data?.detail || "Error al subir logo");
+        } finally {
+            setIsUploadingLogo(false);
+        }
+    };
+
+    const handleRemoveLogo = async () => {
+        try {
+            isDirtyRef.current = true;
+            const nextForm: BusinessConfig = {
+                ...form,
+                business_info: { ...form.business_info, logo_url: "" },
+            };
+            setForm(nextForm);
+            const saved = (await api.put("/settings/business-config", nextForm)).data as BusinessConfig;
+            isDirtyRef.current = false;
+            setForm(saved);
+            queryClient.setQueryData(["public-config"], saved);
+            queryClient.invalidateQueries({ queryKey: ["public-config"] });
+            toast.success("Logo eliminado correctamente");
+        } catch (err: any) {
+            toast.error(err?.response?.data?.detail || "Error al eliminar logo");
+        }
+    };
 
     const saveMutation = useMutation({
         mutationFn: async (payload: BusinessConfig) => {
@@ -26,6 +80,8 @@ export function BusinessConfigForm() {
             return data as BusinessConfig;
         },
         onSuccess: (data) => {
+            isDirtyRef.current = false;
+            setForm(data);
             queryClient.setQueryData(["public-config"], data);
             queryClient.invalidateQueries({ queryKey: ["public-config"] });
             toast.success("Configuración del negocio guardada en base de datos");
@@ -121,6 +177,47 @@ export function BusinessConfigForm() {
                             placeholder="@tu_negocio"
                             className="w-full rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm outline-none focus:border-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
                         />
+                    </div>
+                    <div className="sm:col-span-2">
+                        <label className="mb-1.5 block text-xs font-semibold text-gray-600 dark:text-gray-300">
+                            Logo de la Tienda (Aparece en el Afiche QR y Tickets)
+                        </label>
+                        <div className="flex flex-wrap items-center gap-3 rounded-xl border border-dashed border-gray-300 bg-gray-50/70 p-3 dark:border-gray-700 dark:bg-gray-800/40">
+                            {form.business_info.logo_url ? (
+                                <img
+                                    src={getImageUrl(form.business_info.logo_url) || ""}
+                                    alt="Logo tienda"
+                                    className="h-14 w-14 rounded-xl border border-gray-200 bg-white object-contain p-1 dark:border-gray-700"
+                                />
+                            ) : (
+                                <div className="flex h-14 w-14 items-center justify-center rounded-xl border border-gray-200 bg-white text-gray-400 dark:border-gray-700 dark:bg-gray-800">
+                                    <ImagePlus className="h-5 w-5" />
+                                </div>
+                            )}
+                            <div className="flex flex-wrap items-center gap-2">
+                                <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-xl bg-indigo-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-indigo-700 transition-colors">
+                                    {isUploadingLogo ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <ImagePlus className="h-3.5 w-3.5" />}
+                                    {isUploadingLogo ? "Subiendo..." : "Subir Logo"}
+                                    <input
+                                        type="file"
+                                        accept="image/*"
+                                        onChange={handleLogoUpload}
+                                        className="hidden"
+                                        disabled={isUploadingLogo}
+                                    />
+                                </label>
+                                {form.business_info.logo_url && (
+                                    <button
+                                        type="button"
+                                        onClick={handleRemoveLogo}
+                                        className="inline-flex items-center gap-1 rounded-xl border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-600 hover:bg-rose-100 cursor-pointer dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-300"
+                                    >
+                                        <Trash2 className="h-3.5 w-3.5" />
+                                        Quitar
+                                    </button>
+                                )}
+                            </div>
+                        </div>
                     </div>
                     <div className="sm:col-span-2">
                         <label className="mb-1 block text-xs font-semibold text-gray-600 dark:text-gray-300">

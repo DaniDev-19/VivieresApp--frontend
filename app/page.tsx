@@ -69,7 +69,11 @@ export default function RootPage() {
             <header className="sticky top-0 z-30 w-full bg-white/80 backdrop-blur-md border-b border-gray-200 dark:bg-gray-900/80 dark:border-gray-800">
                 <div className="container mx-auto px-4 h-16 flex items-center justify-between">
                     <div className="flex items-center gap-3">
-                        <img src="/logo.png" alt={`${bizName} Logo`} className="w-10 h-10 sm:w-12 sm:h-12 object-contain rounded-full shadow-md border-2 border-indigo-100 dark:border-indigo-900" />
+                        <img
+                            src={config.business_info.logo_url ? (getImageUrl(config.business_info.logo_url) || "/logo.png") : "/logo.png"}
+                            alt={`${bizName} Logo`}
+                            className="w-10 h-10 sm:w-12 sm:h-12 object-contain rounded-full shadow-md border-2 border-indigo-100 dark:border-indigo-900 bg-white"
+                        />
                         <span className="text-base sm:text-lg font-bold bg-linear-to-r from-indigo-600 to-purple-600 bg-clip-text text-transparent truncate max-w-[170px] sm:max-w-none">
                             {bizName}
                         </span>

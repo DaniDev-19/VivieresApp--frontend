@@ -72,7 +72,9 @@ export default function InventoryPage() {
     const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
     const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
     const [isBulkWebModalOpen, setIsBulkWebModalOpen] = useState(false);
+    const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
     const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
+    const [isSelectingBatch, setIsSelectingBatch] = useState(false);
 
     const togglePublicMutation = useMutation({
         mutationFn: async ({ id, is_public }: { id: number; is_public: boolean }) => {
@@ -100,12 +102,64 @@ export default function InventoryPage() {
         },
     });
 
+    const bulkDeleteMutation = useMutation({
+        mutationFn: async (product_ids: number[]) => {
+            const { data } = await api.post("/products/bulk-delete", { product_ids });
+            return data as {
+                deleted_count: number;
+                skipped_count: number;
+                skipped_names: string[];
+                message: string;
+            };
+        },
+        onSuccess: (res) => {
+            queryClient.invalidateQueries({ queryKey: ["products"] });
+            setSelectedProductIds([]);
+            setIsBulkDeleteModalOpen(false);
+            if (res.skipped_count > 0 && res.deleted_count === 0) {
+                toast.warning(res.message);
+            } else if (res.skipped_count > 0) {
+                toast.info(res.message);
+            } else {
+                toast.success(res.message);
+            }
+        },
+        onError: (err: any) => {
+            toast.error(err?.response?.data?.detail || "Error al eliminar productos seleccionados");
+        },
+    });
+
     const toggleSelectAll = () => {
         if (!products) return;
-        if (selectedProductIds.length === products.length) {
+        const pageIds = products.map((p) => p.id!).filter(Boolean);
+        const allPageSelected = pageIds.length > 0 && pageIds.every((id) => selectedProductIds.includes(id));
+        if (allPageSelected) {
             setSelectedProductIds([]);
         } else {
-            setSelectedProductIds(products.map((p) => p.id!).filter(Boolean));
+            setSelectedProductIds(pageIds);
+        }
+    };
+
+    const handleSelectBatch50 = async () => {
+        try {
+            setIsSelectingBatch(true);
+            const params = {
+                search: debouncedSearch.trim() || undefined,
+                category_id: selectedCategory ?? undefined,
+                provider_id: selectedProvider ?? undefined,
+                min_price: debouncedMinPrice !== "" ? parseFloat(debouncedMinPrice) : undefined,
+                max_price: debouncedMaxPrice !== "" ? parseFloat(debouncedMaxPrice) : undefined,
+                skip: (page - 1) * limit,
+                limit: 50,
+            };
+            const res = await api.get("/products", { params });
+            const ids = (res.data as Product[]).map((p) => p.id!).filter(Boolean);
+            setSelectedProductIds(ids);
+            toast.success(`Se seleccionaron ${ids.length} producto(s) (máx. 50)`);
+        } catch {
+            toast.error("No se pudo seleccionar el lote de 50 productos");
+        } finally {
+            setIsSelectingBatch(false);
         }
     };
 
@@ -137,8 +191,7 @@ export default function InventoryPage() {
     const debouncedMaxPrice = useDebounce(maxPrice, 350);
 
 
-    const { data: products, isLoading, isPlaceholderData } = useQuery<Product[]>({
-
+    const { data: productsData, isLoading, isPlaceholderData } = useQuery<{ items: Product[]; total: number }>({
         queryKey: ["products", page, debouncedSearch, selectedCategory, selectedProvider, debouncedMinPrice, debouncedMaxPrice],
         queryFn: async () => {
             const params = {
@@ -150,12 +203,16 @@ export default function InventoryPage() {
                 skip: (page - 1) * limit,
                 limit
             };
-            const { data } = await api.get("/products", { params });
-            return data;
+            const res = await api.get("/products", { params });
+            const total = Number(res.headers["x-total-count"] ?? res.data?.length ?? 0);
+            return { items: res.data, total };
         },
         placeholderData: (previousData) => previousData,
         staleTime: 1000 * 60 * 2,
     });
+
+    const products = productsData?.items;
+    const totalPages = Math.max(1, Math.ceil((productsData?.total ?? 0) / limit));
 
     const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
         setSearch(e.target.value);
@@ -255,53 +312,63 @@ export default function InventoryPage() {
                         Gestiona tus productos y existencias
                     </p>
                 </div>
-                <div className="flex flex-wrap justify-end gap-2">
+                <div className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap sm:justify-end">
                     <button
                         onClick={() => setIsBulkPriceModalOpen(true)}
-                        title="Ajustar costos y precios masivamente por porcentaje"
-                        className="flex cursor-pointer items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-2.5 text-sm font-medium text-emerald-700 transition-colors hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
+                        title="Ajustar costos, precios y margen masivamente"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-emerald-200 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium dark:border-emerald-800 dark:bg-emerald-950/40 dark:text-emerald-300 dark:hover:bg-emerald-900/60"
                     >
-                        <Percent className="mr-2 h-4 w-4" />
-                        Ajuste Precios / Margen {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}
+                        <Percent className="mr-1.5 h-3.5 w-3.5 shrink-0 sm:mr-2 sm:h-4 sm:w-4" />
+                        <span className="truncate">Precios / Margen {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}</span>
                     </button>
                     <button
                         onClick={() => setIsBulkWebModalOpen(true)}
                         title="Ajustar visibilidad web e IVA web masivamente"
-                        className="flex cursor-pointer items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-4 py-2.5 text-sm font-medium text-blue-700 transition-colors hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-blue-200 bg-blue-50 px-2.5 py-2 text-xs font-semibold text-blue-700 transition-colors hover:bg-blue-100 sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300 dark:hover:bg-blue-900/60"
                     >
-                        <Globe className="mr-2 h-4 w-4" />
-                        Config. Web {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}
+                        <Globe className="mr-1.5 h-3.5 w-3.5 shrink-0 sm:mr-2 sm:h-4 sm:w-4" />
+                        <span className="truncate">Config. Web {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}</span>
                     </button>
+                    {selectedProductIds.length > 0 && (
+                        <button
+                            onClick={() => setIsBulkDeleteModalOpen(true)}
+                            title="Eliminar productos seleccionados (omite productos con ventas/compras)"
+                            className="col-span-2 sm:col-span-1 flex cursor-pointer items-center justify-center rounded-xl border border-rose-200 bg-rose-50 px-2.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-100 sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300 dark:hover:bg-rose-900/60"
+                        >
+                            <Trash2 className="mr-1.5 h-3.5 w-3.5 shrink-0 sm:mr-2 sm:h-4 sm:w-4" />
+                            Eliminar ({selectedProductIds.length})
+                        </button>
+                    )}
                     <Link
                         href="/inventory/movements"
                         title="Ver historial de movimientos y Kardex"
-                        className="flex cursor-pointer items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
                     >
-                        <Activity className="mr-2 h-4 w-4 text-indigo-600" />
-                        Kardex / Movimientos
+                        <Activity className="mr-1.5 h-3.5 w-3.5 shrink-0 text-indigo-600 sm:mr-2 sm:h-4 sm:w-4" />
+                        <span className="truncate">Kardex</span>
                     </Link>
                     <button
                         onClick={() => setIsCategoryManagerOpen(true)}
                         title="Gestionar categorías"
-                        className="flex cursor-pointer items-center justify-center rounded-xl border border-gray-200 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-gray-200 bg-white px-2.5 py-2 text-xs font-semibold text-gray-700 transition-colors hover:bg-gray-50 sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium dark:border-gray-700 dark:bg-gray-900 dark:text-gray-300"
                     >
-                        <Tags className="mr-2 h-4 w-4" />
-                        Categorías
+                        <Tags className="mr-1.5 h-3.5 w-3.5 shrink-0 sm:mr-2 sm:h-4 sm:w-4" />
+                        <span className="truncate">Categorías</span>
                     </button>
                     <button
                         onClick={() => setIsImportModalOpen(true)}
                         title="Importar masivamente desde Excel"
-                        className="flex cursor-pointer items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-2.5 text-sm font-medium text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-indigo-200 bg-indigo-50 px-2.5 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium dark:border-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300 dark:hover:bg-indigo-900/50"
                     >
-                        <FileSpreadsheet className="mr-2 h-4 w-4" />
-                        Importar Excel
+                        <FileSpreadsheet className="mr-1.5 h-3.5 w-3.5 shrink-0 sm:mr-2 sm:h-4 sm:w-4" />
+                        <span className="truncate">Importar Excel</span>
                     </button>
                     <button
                         onClick={handleCreate}
                         title="Crear nuevo producto"
-                        className="flex cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 shadow-lg shadow-indigo-200 dark:shadow-none"
+                        className="col-span-2 sm:col-span-1 flex cursor-pointer items-center justify-center rounded-xl bg-indigo-600 px-3 py-2.5 text-xs font-bold text-white transition-colors hover:bg-indigo-700 shadow-lg shadow-indigo-200 sm:px-4 sm:text-sm sm:font-medium dark:shadow-none"
                     >
-                        <Plus className="mr-2 h-4 w-4" />
+                        <Plus className="mr-1.5 h-4 w-4 shrink-0 sm:mr-2" />
                         Nuevo Producto
                     </button>
                 </div>
@@ -399,6 +466,40 @@ export default function InventoryPage() {
                         Limpiar rango
                     </button>
                 )}
+                <button
+                    type="button"
+                    onClick={handleSelectBatch50}
+                    disabled={isSelectingBatch}
+                    className={`${selectedProductIds.length > 0 ? "col-span-1" : "col-span-2"} sm:col-span-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 disabled:opacity-50 cursor-pointer`}
+                >
+                    {isSelectingBatch ? "Seleccionando..." : "Seleccionar lote (máx. 50)"}
+                </button>
+                {selectedProductIds.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => setSelectedProductIds([])}
+                        className="col-span-1 whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 cursor-pointer"
+                    >
+                        Limpiar ({selectedProductIds.length})
+                    </button>
+                )}
+                <button
+                    type="button"
+                    onClick={handleSelectBatch50}
+                    disabled={isSelectingBatch}
+                    className={`${selectedProductIds.length > 0 ? "col-span-1" : "col-span-2"} sm:col-span-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 disabled:opacity-50 cursor-pointer`}
+                >
+                    {isSelectingBatch ? "Seleccionando..." : "Seleccionar lote (máx. 50)"}
+                </button>
+                {selectedProductIds.length > 0 && (
+                    <button
+                        type="button"
+                        onClick={() => setSelectedProductIds([])}
+                        className="col-span-1 whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 cursor-pointer"
+                    >
+                        Limpiar ({selectedProductIds.length})
+                    </button>
+                )}
             </div>
 
 
@@ -416,11 +517,10 @@ export default function InventoryPage() {
                     products?.map((product) => (
                         <div
                             key={product.id}
-                            className={`rounded-2xl border p-3.5 shadow-xs transition-colors ${
-                                selectedProductIds.includes(product.id!)
+                            className={`rounded-2xl border p-3.5 shadow-xs transition-colors ${selectedProductIds.includes(product.id!)
                                     ? "border-indigo-300 bg-indigo-50/40 dark:border-indigo-800 dark:bg-indigo-950/20"
                                     : "border-gray-200 bg-white dark:border-gray-800 dark:bg-gray-900"
-                            }`}
+                                }`}
                         >
                             <div className="flex items-start gap-3">
                                 <input
@@ -439,7 +539,7 @@ export default function InventoryPage() {
                                     )}
                                 </div>
                                 <div className="min-w-0 flex-1">
-                                    <h3 className="text-sm font-bold leading-snug text-gray-900 dark:text-white break-words">
+                                    <h3 className="text-sm font-bold leading-snug text-gray-900 dark:text-white wrap-break-words">
                                         {product.name}
                                     </h3>
                                     <p className="mt-0.5 text-xs text-gray-400">{product.barcode}</p>
@@ -480,7 +580,7 @@ export default function InventoryPage() {
                                         className={`cursor-pointer rounded-full px-2.5 py-1 text-[11px] font-semibold ${product.is_public
                                             ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
                                             : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400"
-                                        }`}
+                                            }`}
                                     >
                                         {product.is_public ? "Público" : "Privado"}
                                     </button>
@@ -490,7 +590,7 @@ export default function InventoryPage() {
                                         className={`cursor-pointer rounded-full px-2 py-1 text-[11px] font-medium ${product.apply_iva_web ?? true
                                             ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300"
                                             : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-                                        }`}
+                                            }`}
                                     >
                                         {product.apply_iva_web ?? true ? "IVA Web" : "Exento"}
                                     </button>
@@ -606,8 +706,8 @@ export default function InventoryPage() {
                                                     onClick={() => togglePublicMutation.mutate({ id: product.id!, is_public: !product.is_public })}
                                                     title="Haz clic para cambiar visibilidad web (Público/Privado)"
                                                     className={`cursor-pointer inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold transition-transform hover:scale-105 ${product.is_public
-                                                            ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
-                                                            : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400"
+                                                        ? "bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300"
+                                                        : "bg-gray-100 text-gray-700 dark:bg-gray-800 dark:text-gray-400"
                                                         }`}
                                                 >
                                                     {product.is_public ? "Público" : "Privado"}
@@ -617,8 +717,8 @@ export default function InventoryPage() {
                                                     onClick={() => toggleIvaWebMutation.mutate({ id: product.id!, apply_iva_web: !(product.apply_iva_web ?? true) })}
                                                     title="Haz clic para cambiar IVA Web (Aplica/Exento)"
                                                     className={`cursor-pointer inline-flex items-center rounded-full px-2 py-0.5 text-[11px] font-medium transition-transform hover:scale-105 ${product.apply_iva_web ?? true
-                                                            ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300"
-                                                            : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+                                                        ? "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-300"
+                                                        : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
                                                         }`}
                                                 >
                                                     {product.apply_iva_web ?? true ? "IVA Web" : "Exento Web"}
@@ -667,6 +767,7 @@ export default function InventoryPage() {
 
             <Pagination
                 page={page}
+                totalPages={totalPages}
                 hasNextPage={products?.length === limit}
                 onPageChange={setPage}
                 isLoading={isPlaceholderData}
@@ -693,6 +794,17 @@ export default function InventoryPage() {
                 confirmText="Eliminar"
                 variant="danger"
                 isLoading={deleteMutation.isPending}
+            />
+
+            <ConfirmModal
+                isOpen={isBulkDeleteModalOpen}
+                onClose={() => setIsBulkDeleteModalOpen(false)}
+                onConfirm={() => bulkDeleteMutation.mutate(selectedProductIds)}
+                title={`¿Eliminar ${selectedProductIds.length} producto(s)?`}
+                description="Se eliminarán los productos seleccionados que no tengan ventas, compras o movimientos históricos. Los productos con historial se omitirán automáticamente para proteger tu contabilidad."
+                confirmText="Eliminar Seleccionados"
+                variant="danger"
+                isLoading={bulkDeleteMutation.isPending}
             />
 
             <ProductDetailModal

@@ -48,7 +48,7 @@ export default function CustomersPage() {
         address: ""
     });
 
-    const { data: customers, isLoading, isPlaceholderData } = useQuery<Customer[]>({
+    const { data: customersData, isLoading, isPlaceholderData } = useQuery<{ items: Customer[]; total: number }>({
         queryKey: ["customers", page, search],
         queryFn: async () => {
             const params = {
@@ -56,11 +56,14 @@ export default function CustomersPage() {
                 skip: (page - 1) * limit,
                 limit
             };
-            const { data } = await api.get("/customers", { params });
-            return data;
+            const res = await api.get("/customers", { params });
+            const total = Number(res.headers["x-total-count"] ?? res.data?.length ?? 0);
+            return { items: res.data, total };
         },
         placeholderData: (previousData) => previousData,
     });
+    const customers = customersData?.items;
+    const totalPages = Math.max(1, Math.ceil((customersData?.total ?? 0) / limit));
 
     const handleSearch = (e: React.ChangeEvent<HTMLInputElement>) => {
         setSearch(e.target.value);
@@ -340,6 +343,7 @@ export default function CustomersPage() {
             {/* Pagination */}
             <Pagination
                 page={page}
+                totalPages={totalPages}
                 hasNextPage={customers?.length === limit}
                 onPageChange={setPage}
                 isLoading={isPlaceholderData}

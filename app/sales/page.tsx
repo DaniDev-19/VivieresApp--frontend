@@ -68,6 +68,7 @@ interface Sale {
 
 const statusConfig: Record<string, { label: string; className: string }> = {
     completed: { label: "Completada", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
+    credit: { label: "A Crédito (Fiado)", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300" },
     returned: { label: "Devuelta", className: "bg-red-100 text-red-800 dark:bg-red-900/30 dark:text-red-400" },
     partially_returned: { label: "Dev. Parcial", className: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400" },
     exchanged: { label: "Cambiada", className: "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400" },
@@ -79,6 +80,8 @@ const paymentMethodConfig: Record<string, { label: string; className: string }> 
     Efectivo_USD: { label: "Efectivo USD", className: "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" },
     Pago_Movil: { label: "Pago Móvil", className: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400" },
     "Pago Móvil": { label: "Pago Móvil", className: "bg-purple-100 text-purple-800 dark:bg-purple-900/30 dark:text-purple-400" },
+    Punto_de_Venta: { label: "Punto de Venta", className: "bg-indigo-100 text-indigo-800 dark:bg-indigo-900/30 dark:text-indigo-400" },
+    Biopago: { label: "Biopago", className: "bg-cyan-100 text-cyan-800 dark:bg-cyan-900/30 dark:text-cyan-400" },
     Zelle: { label: "Zelle", className: "bg-orange-100 text-orange-800 dark:bg-orange-900/30 dark:text-orange-400" },
     Binance: { label: "Binance", className: "bg-yellow-100 text-yellow-800 dark:bg-yellow-900/30 dark:text-yellow-400" },
     Cashea: { label: "Cashea", className: "bg-blue-100 text-blue-800 dark:bg-blue-900/30 dark:text-blue-400" },
@@ -119,7 +122,7 @@ export default function SalesPage() {
         },
     });
 
-    const { data: sales, isLoading, isPlaceholderData } = useQuery<Sale[]>({
+    const { data: salesData, isLoading, isPlaceholderData } = useQuery<{ items: Sale[]; total: number }>({
         queryKey: ["sales", page, search, dateFilter, paymentMethodFilter, statusFilter],
         queryFn: async () => {
             const params: any = {
@@ -130,12 +133,15 @@ export default function SalesPage() {
                 skip: (page - 1) * limit,
                 limit
             };
-            const { data } = await api.get("/sales", { params });
-            return data;
+            const res = await api.get("/sales", { params });
+            const total = Number(res.headers["x-total-count"] ?? res.data?.length ?? 0);
+            return { items: res.data, total };
         },
         staleTime: 1000 * 60 * 2,
         placeholderData: (previousData) => previousData,
     });
+    const sales = salesData?.items;
+    const totalPages = Math.max(1, Math.ceil((salesData?.total ?? 0) / limit));
 
 
 
@@ -232,7 +238,7 @@ export default function SalesPage() {
                     <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-4 w-4 text-gray-400 pointer-events-none" />
                     <input
                         type="text"
-                        placeholder="Buscar por ID de venta..."
+                        placeholder="Buscar por ID, cliente o cédula..."
                         value={search}
                         onChange={handleSearch}
                         className="w-full rounded-lg border border-gray-200 bg-gray-50 p-2.5 pl-10 pr-10 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
@@ -304,6 +310,7 @@ export default function SalesPage() {
                         <SelectContent align="end" position="popper">
                             <SelectItem value="all" className="cursor-pointer">Todos los estados</SelectItem>
                             <SelectItem value="completed" className="cursor-pointer">Ventas Completadas</SelectItem>
+                            <SelectItem value="credit" className="cursor-pointer">A Crédito (Fiado)</SelectItem>
                             <SelectItem value="returned" className="cursor-pointer">Devoluciones</SelectItem>
                             <SelectItem value="exchanged" className="cursor-pointer">Cambios</SelectItem>
                             <SelectItem value="pending" className="cursor-pointer">Parcialmente pagadas</SelectItem>
@@ -494,6 +501,10 @@ export default function SalesPage() {
                                                                 </span>
                                                             );
                                                         })
+                                                    ) : sale.status === "credit" ? (
+                                                        <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-xs font-medium text-amber-800 dark:bg-amber-900/30 dark:text-amber-300">
+                                                            Fiado
+                                                        </span>
                                                     ) : (
                                                         <span className="text-gray-400 text-xs">-</span>
                                                     )}
@@ -593,6 +604,7 @@ export default function SalesPage() {
             {/* Pagination */}
             <Pagination
                 page={page}
+                totalPages={totalPages}
                 hasNextPage={sales?.length === limit}
                 onPageChange={setPage}
                 isLoading={isPlaceholderData}

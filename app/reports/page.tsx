@@ -39,6 +39,7 @@ export default function ReportsPage() {
     const [startDate, setStartDate] = useState("");
     const [endDate, setEndDate] = useState("");
     const [salesPaymentMethod, setSalesPaymentMethod] = useState("");
+    const [salesCustomerSearch, setSalesCustomerSearch] = useState("");
     const [loadingSales, setLoadingSales] = useState(false);
 
     // Cash Close State
@@ -403,6 +404,7 @@ export default function ReportsPage() {
             if (startDate) params.start_date = startDate;
             if (endDate) params.end_date = endDate;
             if (salesPaymentMethod) params.payment_method = salesPaymentMethod;
+            if (salesCustomerSearch.trim()) params.customer_search = salesCustomerSearch.trim();
 
             const response = await api.get("/reports/sales/export", {
                 params,
@@ -568,27 +570,41 @@ export default function ReportsPage() {
                                 </div>
                             </div>
 
-                            <div className="mb-6">
-                                <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">M&eacute;todo de Pago (Opcional)</label>
-                                <Select
-                                    value={salesPaymentMethod || "all"}
-                                    onValueChange={(v) => setSalesPaymentMethod(v === "all" ? "" : v)}
-                                >
-                                    <SelectTrigger className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
-                                        <SelectValue placeholder="Todos los m&eacute;todos" />
-                                    </SelectTrigger>
-                                    <SelectContent align="end" position="popper">
-                                        <SelectItem value="all">Todos los m&eacute;todos</SelectItem>
-                                        <SelectItem value="Efectivo_USD">Efectivo USD</SelectItem>
-                                        <SelectItem value="Efectivo_BS">Efectivo BS</SelectItem>
-                                        <SelectItem value="Pago_Movil">Pago M&oacute;vil</SelectItem>
-                                        <SelectItem value="Zelle">Zelle</SelectItem>
-                                        <SelectItem value="Binance">Binance</SelectItem>
-                                        <SelectItem value="Cashea">Cashea</SelectItem>
-                                        <SelectItem value="Zinli">Zinli</SelectItem>
-                                        <SelectItem value="Paypal">Paypal</SelectItem>
-                                    </SelectContent>
-                                </Select>
+                            <div className="space-y-4 mb-6">
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">M&eacute;todo de Pago (Opcional)</label>
+                                    <Select
+                                        value={salesPaymentMethod || "all"}
+                                        onValueChange={(v) => setSalesPaymentMethod(v === "all" ? "" : v)}
+                                    >
+                                        <SelectTrigger className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white">
+                                            <SelectValue placeholder="Todos los m&eacute;todos" />
+                                        </SelectTrigger>
+                                        <SelectContent align="end" position="popper">
+                                            <SelectItem value="all">Todos los m&eacute;todos</SelectItem>
+                                            <SelectItem value="Efectivo_USD">Efectivo USD</SelectItem>
+                                            <SelectItem value="Efectivo_BS">Efectivo BS</SelectItem>
+                                            <SelectItem value="Pago_Movil">Pago M&oacute;vil</SelectItem>
+                                            <SelectItem value="Punto_de_Venta">Punto de Venta</SelectItem>
+                                            <SelectItem value="Biopago">Biopago</SelectItem>
+                                            <SelectItem value="Zelle">Zelle</SelectItem>
+                                            <SelectItem value="Binance">Binance</SelectItem>
+                                            <SelectItem value="Cashea">Cashea</SelectItem>
+                                            <SelectItem value="Zinli">Zinli</SelectItem>
+                                            <SelectItem value="Paypal">Paypal</SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Cliente: Nombre o C&eacute;dula (Opcional)</label>
+                                    <input
+                                        type="text"
+                                        placeholder="Ej: Daniel o 27699003..."
+                                        value={salesCustomerSearch}
+                                        onChange={(e) => setSalesCustomerSearch(e.target.value)}
+                                        className="w-full rounded-lg border border-gray-200 p-2.5 text-sm outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+                                    />
+                                </div>
                             </div>
 
                             <div className="flex flex-wrap gap-3">

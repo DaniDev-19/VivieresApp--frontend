@@ -17,7 +17,7 @@ export function Pagination({
 }: PaginationProps) {
     return (
         <div className="flex items-center justify-between px-2 py-4">
-            <div className="flex w-full justify-between sm:hidden">
+            <div className="flex w-full items-center justify-between sm:hidden">
                 <button
                     onClick={() => onPageChange(page - 1)}
                     disabled={page <= 1 || isLoading}
@@ -25,10 +25,13 @@ export function Pagination({
                 >
                     Anterior
                 </button>
+                <span className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                    Pág. {page}{totalPages ? ` / ${totalPages}` : ""}
+                </span>
                 <button
                     onClick={() => onPageChange(page + 1)}
                     disabled={(totalPages ? page >= totalPages : !hasNextPage) || isLoading}
-                    className="relative ml-3 inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
+                    className="relative inline-flex items-center rounded-md border border-gray-300 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700"
                 >
                     Siguiente
                 </button>

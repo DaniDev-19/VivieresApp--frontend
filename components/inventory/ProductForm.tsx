@@ -360,8 +360,12 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                                 />
                                 <button
                                     type="button"
-                                    onClick={() => setFormData({ ...formData, image_url: "" })}
-                                    className="absolute right-2 top-2 rounded-full bg-red-500 p-1.5 text-white shadow-lg opacity-0 group-hover:opacity-100 transition-opacity"
+                                    onClick={(e) => {
+                                        e.stopPropagation();
+                                        setFormData({ ...formData, image_url: "" });
+                                    }}
+                                    title="Quitar imagen"
+                                    className="absolute right-2 top-2 z-20 cursor-pointer rounded-full bg-red-600 p-2 text-white shadow-lg hover:bg-red-700 transition-colors"
                                 >
                                     <X className="h-4 w-4" />
                                 </button>
@@ -390,7 +394,7 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                             accept="image/*"
                             onChange={handleImageUpload}
                             disabled={isUploading}
-                            className="absolute inset-0 cursor-pointer opacity-0 disabled:cursor-not-allowed"
+                            className="absolute inset-0 z-10 cursor-pointer opacity-0 disabled:cursor-not-allowed"
                         />
                     </div>
                 </div>

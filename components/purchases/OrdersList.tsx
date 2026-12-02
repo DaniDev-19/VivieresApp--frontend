@@ -532,18 +532,21 @@ export function OrdersList() {
     const [expandedOrder, setExpandedOrder] = useState<number | null>(null);
     const [convertItem, setConvertItem] = useState<any | null>(null);
 
-    const { data: orders, isLoading, isPlaceholderData } = useQuery({
+    const { data: ordersData, isLoading, isPlaceholderData } = useQuery<{ items: any[]; total: number }>({
         queryKey: ["purchases", page],
         queryFn: async () => {
             const params = {
                 skip: (page - 1) * limit,
                 limit
             };
-            const { data } = await api.get("/purchases/", { params });
-            return data;
+            const res = await api.get("/purchases/", { params });
+            const total = Number(res.headers["x-total-count"] ?? res.data?.length ?? 0);
+            return { items: res.data, total };
         },
         placeholderData: (previousData) => previousData,
     });
+    const orders = ordersData?.items;
+    const totalPages = Math.max(1, Math.ceil((ordersData?.total ?? 0) / limit));
 
     // Receive Mutation
     const receiveMutation = useMutation({
@@ -843,6 +846,7 @@ export function OrdersList() {
 
             <Pagination
                 page={page}
+                totalPages={totalPages}
                 hasNextPage={orders?.length === limit}
                 onPageChange={setPage}
                 isLoading={isPlaceholderData}

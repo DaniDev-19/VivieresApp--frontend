@@ -101,6 +101,7 @@ export default function POSPage() {
   const [hasDelivery, setHasDelivery] = useState(false);
   const [deliveryAmount, setDeliveryAmount] = useState(0);
   const [chargeBinanceTax, setChargeBinanceTax] = useState(false);
+  const [paymentReference, setPaymentReference] = useState("");
   const [isCreditSale, setIsCreditSale] = useState(false);
   const [creditInitialPay, setCreditInitialPay] = useState("");
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
@@ -178,6 +179,7 @@ export default function POSPage() {
     { value: "Efectivo_BS", label: "Efectivo BS" },
     { value: "Pago_Movil", label: "Pago Móvil" },
     { value: "Punto_de_Venta", label: "Punto de Venta" },
+    { value: "Biopago", label: "Biopago" },
     { value: "Binance", label: "Binance" },
     { value: "Cashea", label: "Cashea" },
     { value: "Zinli", label: "Zinli" },
@@ -215,7 +217,7 @@ export default function POSPage() {
 
   const isSearchActive = debouncedSearch.length >= 2;
 
-  const { data: products, isLoading, isFetching } = useQuery<Product[]>({
+  const { data: productsData, isLoading, isFetching } = useQuery<{ items: Product[]; total: number }>({
     queryKey: ["pos-products", debouncedSearch, selectedCategory, selectedProvider, page],
     queryFn: async () => {
       const res = await api.get("/products/", {
@@ -228,12 +230,15 @@ export default function POSPage() {
           ...(isSearchActive ? { search: debouncedSearch } : {}),
         },
       });
-      return res.data as Product[];
+      const total = Number(res.headers["x-total-count"] ?? res.data?.length ?? 0);
+      return { items: res.data as Product[], total };
     },
-    placeholderData: (prev) => prev as Product[] | undefined,
+    placeholderData: (prev) => prev,
     staleTime: 1000 * 60 * 2,
     refetchOnMount: "always",
   });
+  const products = productsData?.items;
+  const posTotalPages = Math.max(1, Math.ceil((productsData?.total ?? 0) / PRODUCTS_PER_PAGE));
 
 
   const handleKeyDown = async (e: React.KeyboardEvent) => {
@@ -360,6 +365,7 @@ export default function POSPage() {
       setDeliveryAmount(0);
       setIsCreditSale(false);
       setCreditInitialPay("");
+      setPaymentReference("");
     }
   });
 
@@ -377,7 +383,7 @@ export default function POSPage() {
     let paymentRate = 1.0;
     let paymentAmount = totalUSD() + (hasDelivery ? deliveryAmount : 0);
 
-    if (paymentMethod === "Efectivo_BS" || paymentMethod === "Pago_Movil" || paymentMethod === "Punto_de_Venta" || paymentMethod === "Cashea") {
+    if (paymentMethod === "Efectivo_BS" || paymentMethod === "Pago_Movil" || paymentMethod === "Punto_de_Venta" || paymentMethod === "Biopago" || paymentMethod === "Cashea") {
       paymentCurrency = "VES";
       paymentRate = rates?.BCV || 1.0;
       paymentAmount = (totalUSD() + totalTax() + (hasDelivery ? deliveryAmount : 0)) * paymentRate;
@@ -391,12 +397,13 @@ export default function POSPage() {
       paymentAmount = totalUSD() + (hasDelivery ? deliveryAmount : 0);
     }
 
-    let paymentsPayload = [
+    let paymentsPayload: any[] = [
       {
         method: paymentMethod,
         amount: Number(paymentAmount.toFixed(2)),
         currency: paymentCurrency,
-        exchange_rate: paymentRate
+        exchange_rate: paymentRate,
+        reference: paymentReference.trim() || undefined,
       }
     ];
 
@@ -411,7 +418,8 @@ export default function POSPage() {
             method: paymentMethod,
             amount: Number(amtInPayCurrency.toFixed(2)),
             currency: paymentCurrency,
-            exchange_rate: paymentRate
+            exchange_rate: paymentRate,
+            reference: paymentReference.trim() || undefined,
           }
         ];
       }
@@ -615,6 +623,7 @@ export default function POSPage() {
             <div className="border-t border-gray-100 dark:border-gray-800">
               <Pagination
                 page={page}
+                totalPages={posTotalPages}
                 hasNextPage={displayProducts.length === PRODUCTS_PER_PAGE}
                 onPageChange={setPage}
                 isLoading={isFetching}
@@ -1008,6 +1017,18 @@ export default function POSPage() {
                   ))}
                 </SelectContent>
               </Select>
+              {!["Efectivo_USD", "Efectivo_BS"].includes(paymentMethod) && (
+                <div className="mt-2">
+                  <input
+                    type="text"
+                    maxLength={80}
+                    placeholder="N° Referencia / Lote (Opcional)"
+                    value={paymentReference}
+                    onChange={(e) => setPaymentReference(e.target.value)}
+                    className="w-full rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs outline-none focus:border-indigo-500 focus:ring-1 focus:ring-indigo-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+                  />
+                </div>
+              )}
               {paymentMethod === "Binance" && (
                 <div className="flex items-center gap-2 mt-2">
                   <input

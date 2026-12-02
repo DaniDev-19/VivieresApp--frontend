@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Download, X, Mail, Eye } from "lucide-react";
+import { Download, X, Mail, Eye, Printer } from "lucide-react";
 import Barcode from "react-barcode";
 import { QRCodeCanvas } from "qrcode.react";
 import { jsPDF } from "jspdf";
@@ -11,6 +11,7 @@ import { toast } from "sonner";
 import type { Exchange } from "@/types";
 import { formatBs } from "@/lib/ticketFormat";
 import { useBusinessConfig } from "@/hooks/useBusinessConfig";
+import { printPdfOnServer } from "@/lib/serverPrint";
 
 interface ExchangeTicketProps {
     exchangeData: Exchange;
@@ -27,6 +28,17 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
     const [isEmailDialogOpen, setIsEmailDialogOpen] = useState(false);
     const [emailAddress, setEmailAddress] = useState(customerEmail || "");
     const [isSendingEmail, setIsSendingEmail] = useState(false);
+    const [isServerPrinting, setIsServerPrinting] = useState(false);
+
+    const handleServerPrint = async () => {
+        setIsServerPrinting(true);
+        try {
+            const doc = getExactPDFDoc();
+            await printPdfOnServer(doc.output("blob"), `Cambio_${exchangeData.id}.pdf`);
+        } finally {
+            setIsServerPrinting(false);
+        }
+    };
 
     const handleSendEmailClick = () => {
         setEmailAddress(customerEmail || "");
@@ -315,6 +327,15 @@ export function ExchangeTicket({ exchangeData, rates, onClose, customerEmail }: 
                         >
                             <Eye className="h-3 w-3" />
                             Imprimir / Ver
+                        </button>
+                        <button
+                            onClick={handleServerPrint}
+                            disabled={isServerPrinting}
+                            className="flex items-center gap-1 rounded-full bg-amber-600 px-2.5 py-1 text-[11px] font-bold text-white hover:bg-amber-700 shadow transition-colors disabled:opacity-50 cursor-pointer"
+                            title="Imprimir directamente en la impresora conectada al PC servidor"
+                        >
+                            <Printer className="h-3 w-3" />
+                            {isServerPrinting ? "Enviando..." : "Imp. Servidor"}
                         </button>
                         <button
                             onClick={handleDownloadPDF}
