@@ -203,6 +203,7 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                             Categoría
                         </label>
                         <Select
+                            key={`cat-${formData.category_id ?? "none"}-${categories?.length ?? 0}`}
                             value={formData.category_id != null ? formData.category_id.toString() : "none"}
                             onValueChange={(value) =>
                                 setFormData({
@@ -229,6 +230,7 @@ export function ProductForm({ product, onSuccess, onCancel }: ProductFormProps) 
                             Proveedor
                         </label>
                         <Select
+                            key={`prov-${formData.provider_id ?? "none"}-${providers?.length ?? 0}`}
                             value={formData.provider_id != null ? formData.provider_id.toString() : "none"}
                             onValueChange={(value) =>
                                 setFormData({

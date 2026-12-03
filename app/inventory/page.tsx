@@ -27,6 +27,7 @@ import { CategoryManager } from "@/components/inventory/CategoryManager";
 import { ImportProductsModal } from "@/app/inventory/components/ImportProductsModal";
 import { BulkPriceUpdateModal } from "@/components/inventory/BulkPriceUpdateModal";
 import { BulkWebSettingsModal } from "@/components/inventory/BulkWebSettingsModal";
+import { BulkCategoryProviderModal } from "@/components/inventory/BulkCategoryProviderModal";
 import { CategoryFilterSelect } from "@/components/ui/CategoryFilterSelect";
 import {
     Select,
@@ -72,6 +73,7 @@ export default function InventoryPage() {
     const [isCategoryManagerOpen, setIsCategoryManagerOpen] = useState(false);
     const [isBulkPriceModalOpen, setIsBulkPriceModalOpen] = useState(false);
     const [isBulkWebModalOpen, setIsBulkWebModalOpen] = useState(false);
+    const [isBulkCatProvModalOpen, setIsBulkCatProvModalOpen] = useState(false);
     const [isBulkDeleteModalOpen, setIsBulkDeleteModalOpen] = useState(false);
     const [selectedProductIds, setSelectedProductIds] = useState<number[]>([]);
     const [isSelectingBatch, setIsSelectingBatch] = useState(false);
@@ -329,6 +331,14 @@ export default function InventoryPage() {
                         <Globe className="mr-1.5 h-3.5 w-3.5 shrink-0 sm:mr-2 sm:h-4 sm:w-4" />
                         <span className="truncate">Config. Web {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}</span>
                     </button>
+                    <button
+                        onClick={() => setIsBulkCatProvModalOpen(true)}
+                        title="Asignar categoría o proveedor por lote"
+                        className="flex cursor-pointer items-center justify-center rounded-xl border border-purple-200 bg-purple-50 px-2.5 py-2 text-xs font-semibold text-purple-700 transition-colors hover:bg-purple-100 sm:px-4 sm:py-2.5 sm:text-sm sm:font-medium dark:border-purple-800 dark:bg-purple-950/40 dark:text-purple-300 dark:hover:bg-purple-900/60"
+                    >
+                        <Tags className="mr-1.5 h-3.5 w-3.5 shrink-0 sm:mr-2 sm:h-4 sm:w-4" />
+                        <span className="truncate">Cat. / Prov. {selectedProductIds.length > 0 && `(${selectedProductIds.length})`}</span>
+                    </button>
                     {selectedProductIds.length > 0 && (
                         <button
                             onClick={() => setIsBulkDeleteModalOpen(true)}
@@ -464,23 +474,6 @@ export default function InventoryPage() {
                         className="col-span-2 sm:col-span-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-100 dark:border-gray-800 dark:bg-gray-800 dark:text-gray-300 cursor-pointer"
                     >
                         Limpiar rango
-                    </button>
-                )}
-                <button
-                    type="button"
-                    onClick={handleSelectBatch50}
-                    disabled={isSelectingBatch}
-                    className={`${selectedProductIds.length > 0 ? "col-span-1" : "col-span-2"} sm:col-span-1 whitespace-nowrap rounded-xl border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/40 dark:text-indigo-300 disabled:opacity-50 cursor-pointer`}
-                >
-                    {isSelectingBatch ? "Seleccionando..." : "Seleccionar lote (máx. 50)"}
-                </button>
-                {selectedProductIds.length > 0 && (
-                    <button
-                        type="button"
-                        onClick={() => setSelectedProductIds([])}
-                        className="col-span-1 whitespace-nowrap rounded-xl border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-gray-600 hover:bg-gray-50 dark:border-gray-800 dark:bg-gray-900 dark:text-gray-300 cursor-pointer"
-                    >
-                        Limpiar ({selectedProductIds.length})
                     </button>
                 )}
                 <button
@@ -933,6 +926,15 @@ export default function InventoryPage() {
                     </form>
                 )}
             </Modal>
+
+            <BulkCategoryProviderModal
+                isOpen={isBulkCatProvModalOpen}
+                onClose={() => setIsBulkCatProvModalOpen(false)}
+                categories={categories}
+                providers={providers}
+                selectedProductIds={selectedProductIds}
+                onSuccess={() => setSelectedProductIds([])}
+            />
         </div>
     );
 }

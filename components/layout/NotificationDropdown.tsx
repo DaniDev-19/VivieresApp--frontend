@@ -1,9 +1,10 @@
 "use client";
 
-import React from "react";
+import React, { useState } from "react";
 import { Bell, Check, Trash2, Info, AlertTriangle, CheckCircle, XCircle, RefreshCw } from "lucide-react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "@/lib/api";
+import { toast } from "sonner";
 import { formatDistanceToNow } from "date-fns";
 import { es } from "date-fns/locale";
 import {
@@ -36,6 +37,8 @@ const colorMap: Record<string, string> = {
 export function NotificationDropdown() {
     const queryClient = useQueryClient();
 
+    const [isSyncing, setIsSyncing] = useState(false);
+
     const { data: notifications = [], isFetching: isFetchingList, refetch: refetchList } = useQuery({
         queryKey: ["notifications"],
         queryFn: async () => (await api.get("/notifications/")).data,
@@ -50,10 +53,22 @@ export function NotificationDropdown() {
         refetchOnWindowFocus: false,
     });
 
-    const isRefreshing = isFetchingList || isFetchingCount;
-    const handleManualRefresh = () => {
-        refetchList();
-        refetchCount();
+    const isRefreshing = isSyncing || isFetchingList || isFetchingCount;
+    const handleManualRefresh = async () => {
+        setIsSyncing(true);
+        try {
+            const { data } = await api.post("/notifications/sync");
+            await Promise.all([refetchList(), refetchCount()]);
+            if (data?.created > 0) {
+                toast.success(`Se detectaron ${data.created} nueva(s) alerta(s)`);
+            } else {
+                toast.info("Notificaciones al día");
+            }
+        } catch {
+            await Promise.all([refetchList(), refetchCount()]);
+        } finally {
+            setIsSyncing(false);
+        }
     };
 
     const markReadMutation = useMutation({
