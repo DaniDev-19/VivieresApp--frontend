@@ -47,7 +47,7 @@ export default function TermsPage() {
                             <h2 className="text-xl font-bold text-gray-900 dark:text-white mb-4">4. Propiedad Intelectual</h2>
                             <p>
                                 Todo el contenido presente en esta aplicación, incluyendo logos, diseños, textos y software, es propiedad de
-                                ViveresApp o sus licenciantes (DaniDev & BatyCode) y está protegido por leyes de propiedad intelectual.
+                                ViveresApp o sus licenciantes (DanijDev &amp; Zymtaxis Tech Solutions) y está protegido por leyes de propiedad intelectual.
                             </p>
                         </section>
                     </div>
@@ -58,7 +58,7 @@ export default function TermsPage() {
                             Volver a la Tienda
                         </Link>
                         <p className="text-sm text-gray-400">
-                            Última actualización: Diciembre 2025
+                            Última actualización: Diciembre 2026
                         </p>
                     </div>
                 </div>

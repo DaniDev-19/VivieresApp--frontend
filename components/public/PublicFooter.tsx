@@ -29,8 +29,8 @@ export function PublicFooter() {
     const bizName = config.business_info.name || process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp";
 
     const teamItems = [
-        <span key="1" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">DaniDev</span>,
-        <span key="2" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">BatyCode Software Services</span>,
+        <span key="1" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">DanijDev</span>,
+        <span key="2" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">Zymtaxis Tech Solutions</span>,
         <span key="3" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">Web Development</span>,
         <span key="4" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">UI/UX Solutions</span>,
         <span key="5" className="text-gray-400 font-medium text-xs tracking-[0.2em] uppercase">Software a Medida</span>,
@@ -125,24 +125,40 @@ export function PublicFooter() {
                         </div>
                     </div>
 
-                    {/* Partners - BatyCode */}
+                    {/* Partners - Zymtaxis Tech Solutions */}
                     <div className="space-y-6">
                         <h4 className="text-sm font-bold text-gray-900 dark:text-white uppercase tracking-widest">
-                            Digital Design
+                            Tech Partner
                         </h4>
                         <div className="space-y-4">
-                            <div className="flex items-center gap-3 group">
-                                <div className="w-10 h-10 rounded-full bg-pink-100 dark:bg-pink-900/30 flex items-center justify-center text-pink-600 dark:text-pink-400 group-hover:scale-110 transition-transform">
-                                    <Heart className="w-5 h-5" />
+                            <a
+                                href="https://zymtaxis.com"
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="Visitar Zymtaxis Tech Solutions (zymtaxis.com)"
+                                className="flex items-center gap-3 group"
+                            >
+                                <div className="relative w-12 h-12 rounded-full overflow-hidden shadow-lg border-2 border-indigo-100 dark:border-indigo-900 bg-white group-hover:scale-110 transition-transform duration-300">
+                                    <img src="/logo6.png" alt="Zymtaxis Tech Solutions Logo" className="w-full h-full object-contain p-1" />
                                 </div>
                                 <div>
-                                    <span className="block text-sm font-bold text-gray-900 dark:text-white">BytiCode</span>
-                                    <span className="text-[10px] text-gray-400 uppercase">Diseño Digital y Software a Medida</span>
+                                    <span className="block text-sm font-bold text-gray-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-400 transition-colors">
+                                        Zymtaxis Tech Solutions
+                                    </span>
+                                    <span className="text-[10px] text-gray-400 uppercase">Software Administrativo y Soluciones Digitales</span>
                                 </div>
-                            </div>
-                            <div className="flex gap-4 pl-1">
-                                <a href="https://www.instagram.com/byticode/" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-pink-500 transition-colors">
-                                    <Instagram className="w-4 h-4" />
+                            </a>
+                            <div className="flex items-center gap-4 pl-1">
+                                <a
+                                    href="https://zymtaxis.com"
+                                    target="_blank"
+                                    rel="noopener noreferrer"
+                                    title="Sitio web oficial de Zymtaxis Tech Solutions"
+                                    aria-label="Sitio web oficial de Zymtaxis Tech Solutions"
+                                    className="inline-flex items-center gap-1.5 text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-colors"
+                                >
+                                    <Globe className="w-4 h-4" />
+                                    <span className="text-xs font-medium">zymtaxis.com</span>
                                 </a>
                             </div>
                         </div>
@@ -176,7 +192,7 @@ export function PublicFooter() {
                 {/* Bottom Bar Comp */}
                 <div className="pt-10 border-t border-gray-200 dark:border-gray-800 flex flex-col md:flex-row items-center justify-between gap-6">
                     <p className="text-xs text-gray-400 text-center md:text-left">
-                        © {currentYear} {bizName}. Todos los derechos reservados.
+                        © 2024–{currentYear} {bizName}. Construyendo este proyecto desde 2024. Todos los derechos reservados.
                     </p>
                     <div className="flex items-center gap-2 px-4 py-2 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-full border border-indigo-100/50 dark:border-indigo-900/20">
                         <span className="text-[10px] font-bold text-indigo-600/70 dark:text-indigo-400/70 uppercase">Hecho con</span>

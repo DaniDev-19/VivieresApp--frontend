@@ -6,7 +6,9 @@ import { ClientProviders } from "@/components/providers/ClientProviders";
 const inter = Inter({ subsets: ["latin"] });
 
 const businessName = process.env.NEXT_PUBLIC_BUSINESS_NAME || "ViveresApp";
-const businessDescription = process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION || "Gestión de inventario y ventas.";
+const businessDescription =
+  process.env.NEXT_PUBLIC_BUSINESS_DESCRIPTION ||
+  "Sistema administrativo, punto de venta multimoneda (USD / Bs.), inventario con Kardex, caja, cuentas por cobrar y catálogo web desarrollado por Zymtaxis Tech Solutions.";
 
 // Determinar la URL base dinámicamente para Vercel o local
 const baseUrl = process.env.NEXT_PUBLIC_SITE_URL
@@ -38,9 +40,30 @@ export const metadata: Metadata = {
     statusBarStyle: "default",
     title: businessName,
   },
-  keywords: ["punto de venta", "catálogo online", "inventario", "ventas", "víveres", "variedades"],
-  authors: [{ name: "DaniDev" }],
-  creator: "ViveresApp",
+  keywords: [
+    "punto de venta",
+    "POS multimoneda",
+    "catálogo online",
+    "inventario kardex",
+    "ventas USD Bolívares",
+    "control de caja",
+    "cuentas por cobrar",
+    "ViveresApp",
+    "Zymtaxis Tech Solutions",
+  ],
+  authors: [
+    { name: "DanijDev", url: "https://danijdev.zymtaxis.com" },
+    { name: "Zymtaxis Tech Solutions", url: "https://zymtaxis.com" },
+  ],
+  creator: "Zymtaxis Tech Solutions",
+  publisher: "Zymtaxis Tech Solutions",
+  robots: {
+    index: true,
+    follow: true,
+  },
+  alternates: {
+    canonical: "/",
+  },
   metadataBase: new URL(baseUrl),
   openGraph: {
     type: "website",

@@ -61,7 +61,7 @@ export default function PrivacyPage() {
                             Volver a la Tienda
                         </Link>
                         <p className="text-sm text-gray-400">
-                            Última actualización: Diciembre 2025
+                            Última actualización: Diciembre 2026
                         </p>
                     </div>
                 </div>
